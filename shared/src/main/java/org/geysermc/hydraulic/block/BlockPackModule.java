@@ -815,8 +815,8 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
      * @param shape the Java world-space shape
      * @param rotX the variant X rotation in degrees
      * @param rotY the variant Y rotation in degrees
-     * @param selection whether this is a selection box. Selection boxes need the X axis mirrored and must
-     *                  stay within the block, while collision boxes can go up to 1.5 blocks tall (e.g. walls)
+     * @param selection whether this is a selection box. Selection boxes must stay within the block, while
+     *                  collision boxes can go up to 1.5 blocks tall (e.g. walls).
      * @return the box component
      */
     private static BoxComponent createBoxComponent(VoxelShape shape, int rotX, int rotY, boolean selection) {
@@ -854,7 +854,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
         maxZ = MathUtils.clamp(maxZ, 0, 1);
 
         return new BoxComponent(
-                16 * (selection ? 1 - maxX : minX) - 8,
+                16 * (1 - maxX) - 8,
                 16 * minY,
                 16 * minZ - 8,
                 16 * (maxX - minX),
