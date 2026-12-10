@@ -1,6 +1,7 @@
 package org.geysermc.hydraulic.block;
 
 import com.google.auto.service.AutoService;
+import com.google.gson.JsonObject;
 import net.kyori.adventure.key.Key;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.BlockPos;
@@ -78,11 +79,17 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
     private static final String STATE_CONDITION = "query.block_property('%s') == %s";
     // TODO: Use destructible_by_mining false for unbreakable blocks once Geyser's API supports it
     private static final float UNBREAKABLE_DESTROY_TIME = 1_000_000f;
+    // Render methods without backface culling
+    private static final Set<String> DOUBLE_SIDED_RENDER_METHODS = Set.of("double_sided", "alpha_test", "alpha_test_to_opaque");
 
     private final Map<String, StateDefinition> blockStates = new HashMap<>();
     private final Set<String> emptyModels = new HashSet<>();
     private final Set<String> bakedModels = new HashSet<>();
     private final Map<String, String> renderMethods = new HashMap<>();
+    // Culling rule identifier -> culling rules
+    private final Map<String, CullingRule> cullingRules = new HashMap<>();
+    // Geometry -> culling rule identifier
+    private final Map<Key, String> geometryCulling = new HashMap<>();
 
     public BlockPackModule() {
         this.listenOn(GeyserDefineCustomBlocksEvent.class, this::onDefineCustomBlocks);
@@ -133,6 +140,8 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
         for (Block block : blocks) {
             Identifier blockLocation = registry.getKey(block);
             Map<BlockState, Model> stateModels = new HashMap<>();
+            Map<Key, Key> geometryCullingKeys = new HashMap<>(); // Geometry -> culling key
+            Map<Key, Model> cullingModels = new HashMap<>(); // Culling key -> model
             for (BlockState state : block.getStateDefinition().getPossibleStates()) {
                 ModelDefinition definition = getModel(context, blockLocation, state);
                 if (definition == null) {
@@ -158,20 +167,58 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
 
                 // Track which uvlocked variants get baked geometry (generated in CustomModelConverter)
                 Variant variant = definition.variant();
+                Model geometryModel = stitchedModel;
+                Key geometryKey = key;
+
+                // Models inheriting the same elements share culling rules
+                Key cullingKey = definition.elementsSource(context.modelProvider());
                 if (UvLockBaker.needsBaking(variant) && UvLockBaker.canBake(stitchedModel)) {
-                    bakedModels.add(UvLockBaker.bakedKey(key, variant.x(), variant.y()).toString());
+                    geometryKey = UvLockBaker.bakedKey(key, variant.x(), variant.y());
+                    cullingKey = UvLockBaker.bakedKey(cullingKey, variant.x(), variant.y());
+                    bakedModels.add(geometryKey.toString());
+
+                    Model bakedModel = UvLockBaker.bake(stitchedModel, variant.x(), variant.y());
+                    if (bakedModel != null) {
+                        geometryModel = bakedModel;
+                    }
                 }
 
                 // Check if the model is empty
-                if (!stitchedModel.elements().isEmpty()) {
+                if (stitchedModel.elements().isEmpty()) {
+                    emptyModels.add(key.toString());
                     continue;
                 }
 
-                emptyModels.add(key.toString());
+                geometryCullingKeys.put(geometryKey, cullingKey);
+                cullingModels.put(cullingKey, geometryModel);
             }
 
             // Bedrock needs every material instance of a block to share one render method, so pick it across all states
-            renderMethods.put(blockLocation.toString(), getRenderMethod(block, stateModels, storage.materials(), textureTransparency));
+            String renderMethod = getRenderMethod(block, stateModels, storage.materials(), textureTransparency);
+            renderMethods.put(blockLocation.toString(), renderMethod);
+
+            // Without backface culling, faces against neighbours show through the block
+            if (!DOUBLE_SIDED_RENDER_METHODS.contains(renderMethod)) {
+                continue;
+            }
+
+            boolean leaves = block instanceof LeavesBlock;
+            for (Map.Entry<Key, Key> entry : geometryCullingKeys.entrySet()) {
+                String cullingId = CullingRules.identifier(entry.getValue());
+
+                // Already in the Hydraulic pack
+                boolean vanillaLeaves = leaves && entry.getValue().equals(CullingRules.VANILLA_LEAVES);
+                if (!vanillaLeaves && !cullingRules.containsKey(cullingId)) {
+                    JsonObject rules = CullingRules.create(cullingId, cullingModels.get(entry.getValue()), leaves);
+                    if (rules == null) {
+                        continue;
+                    }
+
+                    cullingRules.put(cullingId, new CullingRule(context.mod().id(), rules));
+                }
+
+                geometryCulling.put(entry.getKey(), cullingId);
+            }
         }
 
         storage.save();
@@ -235,6 +282,14 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
                     }
                 }
             }
+        }
+
+        for (Map.Entry<String, CullingRule> entry : cullingRules.entrySet()) {
+            if (!entry.getValue().modId().equals(context.mod().id())) {
+                continue;
+            }
+
+            bedrockPack.addExtraFile(entry.getValue().rules(), CullingRules.path(entry.getKey()));
         }
     }
 
@@ -340,6 +395,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
 
                     componentsBuilder.geometry(GeometryComponent.builder()
                             .identifier(geoName)
+                            .culling(geometryCulling.get(geometryKey))
                             .build());
                 } else {
                     componentsBuilder.geometry(GeometryComponent.builder()

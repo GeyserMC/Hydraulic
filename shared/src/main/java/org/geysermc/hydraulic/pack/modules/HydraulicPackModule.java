@@ -2,6 +2,7 @@ package org.geysermc.hydraulic.pack.modules;
 
 import com.google.auto.service.AutoService;
 import org.geysermc.hydraulic.Constants;
+import org.geysermc.hydraulic.block.CullingRules;
 import org.geysermc.hydraulic.pack.PackModule;
 import org.geysermc.hydraulic.pack.context.PackPostProcessContext;
 import org.geysermc.hydraulic.util.GeoUtil;
@@ -31,6 +32,9 @@ public class HydraulicPackModule extends PackModule<HydraulicPackModule> {
             }
 
             GeoUtil.addSharedGeometries(context.bedrockResourcePack());
+
+            // Add the vanilla leaves culling rules
+            context.bedrockResourcePack().addExtraFile(CullingRules.vanillaLeaves(), CullingRules.path(CullingRules.identifier(CullingRules.VANILLA_LEAVES)));
         });
     }
 
