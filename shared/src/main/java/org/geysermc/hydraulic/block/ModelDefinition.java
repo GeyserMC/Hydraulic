@@ -6,10 +6,22 @@ import org.jetbrains.annotations.NotNull;
 import team.unnamed.creative.blockstate.Variant;
 import team.unnamed.creative.model.Model;
 
+import java.util.List;
+
 public record ModelDefinition(
         @NotNull Model model,
-        @NotNull Variant variant
+        @NotNull List<Variant> variants
 ) {
+
+    /**
+     * Gets the first variant, which is the one used for geometry and rotation.
+     *
+     * @return the first variant
+     */
+    @NotNull
+    public Variant variant() {
+        return this.variants.getFirst();
+    }
 
     /**
      * Gets the closest model in the parent chain that defines elements.

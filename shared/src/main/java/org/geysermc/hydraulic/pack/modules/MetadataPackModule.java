@@ -45,8 +45,8 @@ public class MetadataPackModule implements AssetExtractor<ModInfo>, AssetConvert
 
         Header header = manifest.header();
 
-        // Block culling rules need 1.21.80
-        header.minEngineVersion(new float[] { 1, 21, 80 });
+        // Block culling rules need 1.21.80, and block texture variations are documented as needing 1.21.110
+        header.minEngineVersion(new float[] { 1, 21, 110 });
 
         // Generate the pack uuid from the mod file
         String packUuid = PackUtil.getModUUID(mod.roots()).toString();

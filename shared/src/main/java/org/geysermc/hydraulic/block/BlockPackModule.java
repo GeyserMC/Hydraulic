@@ -90,6 +90,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
     private final Map<String, CullingRule> cullingRules = new HashMap<>();
     // Geometry -> culling rule identifier
     private final Map<Key, String> geometryCulling = new HashMap<>();
+    private final TextureVariations textureVariations = new TextureVariations();
 
     public BlockPackModule() {
         this.listenOn(GeyserDefineCustomBlocksEvent.class, this::onDefineCustomBlocks);
@@ -101,9 +102,15 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
     private void preProcess(@NotNull PackPreProcessContext<BlockPackModule> context) {
         // Track which block textures use transparency, used to pick the render method
         Map<String, ImageUtil.Transparency> textureTransparency = new HashMap<>();
+        // Non-animated block textures this mod adds to the terrain atlas, which texture variations can point at
+        Set<String> atlasTextures = new HashSet<>();
         for (Texture texture : context.assets(ResourcePack::textures)) {
             if (!texture.key().value().startsWith("block/")) {
                 continue;
+            }
+
+            if (!texture.hasMetadata() || texture.meta().meta(AnimationMeta.class) == null) {
+                atlasTextures.add(texture.key().toString().replace(".png", ""));
             }
 
             ImageUtil.Transparency transparency = ImageUtil.transparency(texture.data());
@@ -157,6 +164,8 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
                     Model stitchedModel = new ModelStitcher(context.modelProvider(), model, new PackLogListener(context.logger())).stitch();
                     storage.materials().addMaterial(key.toString(), createMaterial(stitchedModel));
                 }
+
+                this.textureVariations.collect(context, state, definition, storage.materials(), atlasTextures);
 
                 // Skip unit cube models
                 if (isUnitCube(model.parent())) {
@@ -228,7 +237,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
      * Creates the material (resolved textures and tints) for a stitched model.
      */
     @NotNull
-    private static Materials.Material createMaterial(@NotNull Model stitchedModel) {
+    static Materials.Material createMaterial(@NotNull Model stitchedModel) {
         Map<String, String> textures = new HashMap<>();
         Map<String, ModelTexture> modelTextures = getTextures(stitchedModel.textures());
         for (Map.Entry<String, ModelTexture> entry : modelTextures.entrySet()) {
@@ -268,10 +277,8 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
             String value = key.value();
 
             if (value.startsWith("block/")) {
-                String cleanPath = value.replace("block/", "").replace(".png", "");
-
-                String outputLoc = String.format(Constants.BEDROCK_TEXTURE_LOCATION, "blocks/" + context.mod().id() + "/" + cleanPath).replace(".png", "");
-                String id = key.namespace() + ":" + cleanPath;
+                String outputLoc = PackUtil.blockTextureLocation(context.mod().id(), key);
+                String id = PackUtil.blockTextureId(key);
                 bedrockPack.addBlockTexture(id, outputLoc);
 
                 // If the texture is animated, add it to the flipbook textures
@@ -291,6 +298,9 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
 
             bedrockPack.addExtraFile(entry.getValue().rules(), CullingRules.path(entry.getKey()));
         }
+
+        // Blocks with weighted variants that only differ in textures pick one per position
+        this.textureVariations.addTo(context.mod().id(), bedrockPack);
     }
 
     @Override
@@ -430,18 +440,14 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
                     // Add a default texture, can be replaced by the below (I think)
                     Map.Entry<String, String> firstEntry = material.textures().entrySet().iterator().next();
 
-                    String name = PackUtil.getTextureName(firstEntry.getValue());
-
-                    componentsBuilder.materialInstance("*", createMaterialInstance(name, renderMethod, model, material.tinted(firstEntry.getKey()) ? tintMethod : null));
+                    componentsBuilder.materialInstance("*", createMaterialInstance(state, firstEntry.getKey(), firstEntry.getValue(), renderMethod, model, material.tinted(firstEntry.getKey()) ? tintMethod : null));
 
                     Map<String, String> faceMapping = getFaceMapping(model.parent());
                     if (!faceMapping.isEmpty()) {
                         for (Map.Entry<String, String> face : faceMapping.entrySet()) {
                             if (!material.textures().containsKey(face.getValue())) continue;
 
-                            String textureName = PackUtil.getTextureName(material.textures().get(face.getValue()));
-
-                            componentsBuilder.materialInstance(face.getKey(), createMaterialInstance(textureName, renderMethod, model, material.tinted(face.getValue()) ? tintMethod : null));
+                            componentsBuilder.materialInstance(face.getKey(), createMaterialInstance(state, face.getValue(), material.textures().get(face.getValue()), renderMethod, model, material.tinted(face.getValue()) ? tintMethod : null));
                         }
                     } else {
                         for (Map.Entry<String, String> entry : material.textures().entrySet()) {
@@ -452,11 +458,11 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
                                 materialKey = "*";
                             }
 
-                            componentsBuilder.materialInstance(materialKey, createMaterialInstance(PackUtil.getTextureName(entry.getValue()), renderMethod, model, material.tinted(entry.getKey()) ? tintMethod : null));
+                            componentsBuilder.materialInstance(materialKey, createMaterialInstance(state, entry.getKey(), entry.getValue(), renderMethod, model, material.tinted(entry.getKey()) ? tintMethod : null));
                         }
                     }
                 } else {
-                    componentsBuilder.materialInstance("*", createMaterialInstance(PackUtil.getTextureName(key.toString()), renderMethod, model, null));
+                    componentsBuilder.materialInstance("*", createMaterialInstance(PackUtil.getTextureName(key.toString()), renderMethod, model, null, false));
                     context.logger().warn("Could not find material for block {}", key);
                 }
 
@@ -572,7 +578,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
         }
 
         // Try and match the state
-        // TODO Handle multiple variants since we only take the first match
+        // TODO Handle multiple multipart matches since we only take the first match
         //      Will likely need to generate more geometry files and then alter bone visibility for each part
         if (multiVariant == null) {
             for (Selector selector : packState.multipart()) {
@@ -642,15 +648,15 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
 
         // We have a match! Now we need to find the model
         if (multiVariant != null && !multiVariant.variants().isEmpty()) {
-            // TODO: Handle multiple variants?
-            Variant variant = multiVariant.variants().get(0);
+            // Geometry and rotation come from the first variant, see TextureVariations for the rest
+            Variant variant = multiVariant.variants().getFirst();
             Key modelKey = variant.model();
 
             Model model = definition.modelProvider().model(modelKey);
             if (model == null) {
                 context.logger().warn("Missing model {} for block {}", modelKey, blockLocation);
             } else {
-                return new ModelDefinition(model, variant);
+                return new ModelDefinition(model, multiVariant.variants());
             }
         }
 
@@ -752,18 +758,29 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
         String flow = still.endsWith("_still") ? still.substring(0, still.length() - 6) + "_flow" : still;
 
         String stillName = PackUtil.getTextureName(still);
-        componentsBuilder.materialInstance("*", createMaterialInstance(PackUtil.getTextureName(flow), renderMethod, model, null));
-        componentsBuilder.materialInstance("up", createMaterialInstance(stillName, renderMethod, model, null));
-        componentsBuilder.materialInstance("down", createMaterialInstance(stillName, renderMethod, model, null));
+        componentsBuilder.materialInstance("*", createMaterialInstance(PackUtil.getTextureName(flow), renderMethod, model, null, false));
+        componentsBuilder.materialInstance("up", createMaterialInstance(stillName, renderMethod, model, null, false));
+        componentsBuilder.materialInstance("down", createMaterialInstance(stillName, renderMethod, model, null, false));
     }
 
-    private static MaterialInstance createMaterialInstance(@NotNull String texture, @NotNull String renderMethod, @NotNull Model model, @Nullable String tintMethod) {
+    /**
+     * Creates the material instance for a texture slot of a block state, using its texture variations if it has any.
+     */
+    private MaterialInstance createMaterialInstance(@NotNull BlockState state, @NotNull String slot, @NotNull String texture,
+                                                    @NotNull String renderMethod, @NotNull Model model, @Nullable String tintMethod) {
+        String variationsId = this.textureVariations.variationsId(state, slot);
+        return createMaterialInstance(variationsId != null ? variationsId : PackUtil.getTextureName(texture), renderMethod, model, tintMethod, variationsId != null);
+    }
+
+    private static MaterialInstance createMaterialInstance(@NotNull String texture, @NotNull String renderMethod, @NotNull Model model, @Nullable String tintMethod, boolean textureVariation) {
         return MaterialInstance.builder()
                 .texture(texture)
                 .renderMethod(renderMethod)
                 .faceDimming(true)
                 .ambientOcclusionExponent(model.ambientOcclusion() ? 1.0f : 0.0f)
                 .tintMethod(tintMethod)
+                // Without this the client always uses the first texture of a variations entry
+                .textureVariation(textureVariation)
                 .build();
     }
 
