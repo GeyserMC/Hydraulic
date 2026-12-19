@@ -49,7 +49,7 @@ final class ItemIcons {
         }
     }
 
-    // Multiplies the layer by the tint and blends it over what's below, as Java renders item layers.
+    // Multiplies the layer by the tint and composites it over what's below (straight alpha, as PNGs store it), as Java renders item layers.
     private static void draw(@NotNull BufferedImage icon, @NotNull BufferedImage layer, @Nullable Integer tint) {
         int width = Math.min(icon.getWidth(), layer.getWidth());
         int height = Math.min(icon.getHeight(), layer.getHeight());
@@ -72,11 +72,13 @@ final class ItemIcons {
 
                 int below = icon.getRGB(x, y);
                 float a = alpha / 255f;
-                int outAlpha = Math.max(alpha, below >>> 24);
-                int outRed = Math.round(red * a + ((below >> 16) & 0xFF) * (1 - a));
-                int outGreen = Math.round(green * a + ((below >> 8) & 0xFF) * (1 - a));
-                int outBlue = Math.round(blue * a + (below & 0xFF) * (1 - a));
-                icon.setRGB(x, y, (outAlpha << 24) | (outRed << 16) | (outGreen << 8) | outBlue);
+                // How much of the pixel below still shows through
+                float b = (below >>> 24) / 255f * (1 - a);
+                float outA = a + b;
+                int outRed = Math.round((red * a + ((below >> 16) & 0xFF) * b) / outA);
+                int outGreen = Math.round((green * a + ((below >> 8) & 0xFF) * b) / outA);
+                int outBlue = Math.round((blue * a + (below & 0xFF) * b) / outA);
+                icon.setRGB(x, y, (Math.round(outA * 255) << 24) | (outRed << 16) | (outGreen << 8) | outBlue);
             }
         }
     }
