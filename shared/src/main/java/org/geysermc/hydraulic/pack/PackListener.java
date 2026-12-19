@@ -40,6 +40,8 @@ public class PackListener {
     private static final Gson GSON = new Gson();
     private static final ExecutorService THREAD_POOL;
 
+    private static volatile boolean converting;
+
     private final HydraulicImpl hydraulic;
     private final PackManager manager;
 
@@ -62,8 +64,21 @@ public class PackListener {
         });
     }
 
+    public static boolean isConverting() {
+        return converting;
+    }
+
     @Subscribe(postOrder = PostOrder.LATE)
     public void onLoadResourcePacks(GeyserDefineResourcePacksEvent event) {
+        converting = true;
+        try {
+            loadResourcePacks(event);
+        } finally {
+            converting = false;
+        }
+    }
+
+    private void loadResourcePacks(GeyserDefineResourcePacksEvent event) {
         // Check if hydraulic has updated since the last pack conversion
         // This is so we can regenerate packs on update in case the pack generation logic has changed
         ModInfo hydraulicMod = this.hydraulic.mod(Constants.MOD_ID);
