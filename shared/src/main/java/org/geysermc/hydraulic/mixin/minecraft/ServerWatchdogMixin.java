@@ -1,4 +1,4 @@
-package org.geysermc.hydraulic.mixin;
+package org.geysermc.hydraulic.mixin.minecraft;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import net.minecraft.server.dedicated.ServerWatchdog;

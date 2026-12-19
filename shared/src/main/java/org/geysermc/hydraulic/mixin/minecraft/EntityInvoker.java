@@ -1,4 +1,4 @@
-package org.geysermc.hydraulic.mixin;
+package org.geysermc.hydraulic.mixin.minecraft;
 
 import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;

@@ -1,4 +1,4 @@
-package org.geysermc.hydraulic.mixin;
+package org.geysermc.hydraulic.mixin.minecraft;
 
 import net.minecraft.core.Holder;
 import net.minecraft.network.protocol.Packet;

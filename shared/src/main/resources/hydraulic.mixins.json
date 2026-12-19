@@ -4,9 +4,9 @@
   "package": "org.geysermc.hydraulic.mixin",
   "compatibilityLevel": "JAVA_25",
   "mixins": [
-    "EntityInvoker",
-    "ServerCommonPacketListenerImplMixin",
-    "ServerWatchdogMixin",
+    "minecraft.EntityInvoker",
+    "minecraft.ServerCommonPacketListenerImplMixin",
+    "minecraft.ServerWatchdogMixin",
     "converter.VanillaPackProviderMixin",
     "creative.BlockStateSerializerMixin",
     "creative.MinecraftResourcePackReaderImplMixin",

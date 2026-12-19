@@ -11,7 +11,7 @@ import org.geysermc.geyser.GeyserImpl;
 import org.geysermc.geyser.api.entity.property.type.GeyserFloatEntityProperty;
 import org.geysermc.geyser.api.entity.property.type.GeyserIntEntityProperty;
 import org.geysermc.geyser.session.GeyserSession;
-import org.geysermc.hydraulic.mixin.EntityInvoker;
+import org.geysermc.hydraulic.mixin.minecraft.EntityInvoker;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;

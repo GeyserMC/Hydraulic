@@ -1,4 +1,4 @@
-package org.geysermc.hydraulic.entity.geckolib.mixin;
+package org.geysermc.hydraulic.mixin.geckolib;
 
 import com.geckolib.renderer.base.GeoRenderState;
 import org.geysermc.hydraulic.entity.geckolib.GeckoLibAnimator;

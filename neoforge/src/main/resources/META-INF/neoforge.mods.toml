@@ -15,7 +15,7 @@ config = "hydraulic.mixins.json"
 config = "hydraulic-neoforge.mixins.json"
 
 [[mixins]]
-config = "hydraulic-geckolib.mixins.json"
+config = "hydraulic-optional.mixins.json"
 
 [[dependencies.hydraulic]]
     modId="neoforge"
