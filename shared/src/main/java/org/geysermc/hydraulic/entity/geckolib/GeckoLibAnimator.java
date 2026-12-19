@@ -19,7 +19,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.WeakHashMap;
 import java.util.function.ToIntFunction;
 
 /**
@@ -41,7 +40,7 @@ public final class GeckoLibAnimator {
 
     private final GeckoLibEntity entity;
     private final Map<String, Integer> clips = new HashMap<>();
-    private final Map<Entity, AnimationEntry> trackedAnimations = new WeakHashMap<>();
+    private final Map<Entity, AnimationEntry> trackedAnimations = new HashMap<>();
 
     public GeckoLibAnimator(@NotNull GeckoLibEntity entity) {
         this.entity = entity;
@@ -51,7 +50,13 @@ public final class GeckoLibAnimator {
     }
 
     private int value(@NotNull Entity entity, int slot) {
-        AnimationEntry entry = this.trackedAnimations.computeIfAbsent(entity, AnimationEntry::new);
+        AnimationEntry entry = this.trackedAnimations.get(entity);
+        if (entry == null) {
+            // Pruning only when tracking a new entity keeps this off the per-tick path
+            this.trackedAnimations.keySet().removeIf(Entity::isRemoved);
+            entry = new AnimationEntry(entity);
+            this.trackedAnimations.put(entity, entry);
+        }
         if (slot >= entry.controllers.size()) {
             return 0;
         }
