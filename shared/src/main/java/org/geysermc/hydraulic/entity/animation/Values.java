@@ -17,9 +17,6 @@ import java.util.function.Predicate;
  * Searches and rewrites summarized values.
  */
 public final class Values {
-    private Values() {
-    }
-
     /**
      * Checks whether a value or anything it is built from matches.
      *

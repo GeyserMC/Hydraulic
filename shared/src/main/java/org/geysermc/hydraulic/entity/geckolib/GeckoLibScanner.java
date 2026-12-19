@@ -28,9 +28,6 @@ public final class GeckoLibScanner {
     private static final String WITH_PREFIX = "withPrefix";
     private static final String WITH_PATH = "withPath";
 
-    private GeckoLibScanner() {
-    }
-
     /**
      * Reads a renderer as a GeckoLib one.
      *

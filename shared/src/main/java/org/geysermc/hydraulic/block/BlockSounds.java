@@ -60,9 +60,6 @@ public final class BlockSounds {
     private final Map<String, org.geysermc.pack.bedrock.resource.sounds.BlockSounds> blockSounds = new LinkedHashMap<>();
     private final Map<String, org.geysermc.pack.bedrock.resource.sounds.interactivesounds.BlockSounds> interactiveSounds = new LinkedHashMap<>();
 
-    private BlockSounds() {
-    }
-
     /**
      * Creates a {@link BlockSounds} for the list of blocks.
      *

@@ -31,9 +31,6 @@ public final class RenderStateQueries {
         Map.entry("displayFireAnimation", "query.is_on_fire")
     );
 
-    private RenderStateQueries() {
-    }
-
     /**
      * Gets the Molang equivalent of a vanilla render state field.
      *

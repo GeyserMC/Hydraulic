@@ -14,9 +14,6 @@ import java.util.List;
  * Bakes an item's texture layers and their tints into one image, as Bedrock item icons can't be tinted.
  */
 final class ItemIcons {
-    private ItemIcons() {
-    }
-
     /**
      * Bakes an icon.
      *

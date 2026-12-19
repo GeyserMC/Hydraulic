@@ -20,9 +20,6 @@ public final class TestMod {
 
     private static Path jar;
 
-    private TestMod() {
-    }
-
     public static ConduitContext context() {
         return ConduitContext.load(jar());
     }

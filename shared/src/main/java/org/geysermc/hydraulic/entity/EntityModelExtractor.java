@@ -23,9 +23,6 @@ public final class EntityModelExtractor {
     private static final String APPLY = "apply";
     private static final String SCALING = "scaling";
 
-    private EntityModelExtractor() {
-    }
-
     /**
      * Strips mesh transformers off a layer definition, such as
      * {@code LayerDefinition.create(...).apply(MeshTransformer.scaling(0.8F))}, keeping the scale they apply.

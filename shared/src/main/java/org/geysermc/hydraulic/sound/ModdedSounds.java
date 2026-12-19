@@ -20,9 +20,6 @@ public final class ModdedSounds {
     private static final int BUILTIN = BuiltinSound.values().length;
     private static final float DEFAULT_RANGE = 16f;
 
-    private ModdedSounds() {
-    }
-
     /**
      * Reads a sound the way {@code MinecraftTypes.readById} does, resolving a modded id against the
      * server's own registry.

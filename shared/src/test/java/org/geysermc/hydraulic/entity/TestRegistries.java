@@ -14,9 +14,6 @@ final class TestRegistries {
     static final ModelLayerRegistryInfo LAYERS = new ModelLayerRegistryInfo(Layers.class, () -> Layers.CAPTURE);
     static final EntityRendererRegistryInfo RENDERERS = new EntityRendererRegistryInfo(Renderers.class, () -> Renderers.CAPTURE);
 
-    private TestRegistries() {
-    }
-
     @Intercept("net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry")
     public static class Layers {
         @Intercept.Capture

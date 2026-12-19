@@ -28,9 +28,6 @@ final class TextureTemplates {
     private static final Set<String> FACTORIES = Set.of("fromNamespaceAndPath", "tryBuild", "<init>");
     private static final Set<String> PARSERS = Set.of("parse", "tryParse", "withDefaultNamespace");
 
-    private TextureTemplates() {
-    }
-
     /**
      * Lists the textures a texture location can resolve to.
      *

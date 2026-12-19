@@ -23,9 +23,6 @@ public final class SummaryCodec {
     private final JsonArray nodes = new JsonArray();
     private final Map<Value, Integer> written = new IdentityHashMap<>();
 
-    private SummaryCodec() {
-    }
-
     /**
      * Writes a summary.
      *

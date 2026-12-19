@@ -34,9 +34,6 @@ public final class CustomEntityTypes {
     private static final Map<Spawn, Integer> SPAWNS = new ConcurrentHashMap<>();
     private static final Map<net.minecraft.resources.Identifier, String> CLASSES = new ConcurrentHashMap<>();
 
-    private CustomEntityTypes() {
-    }
-
     public static boolean isCustom(int javaTypeId) {
         return javaTypeId >= VANILLA_TYPE_COUNT;
     }

@@ -29,9 +29,6 @@ public final class AnimationCompiler {
     private static final String ANIMATION_STATE = "net/minecraft/world/entity/AnimationState";
     private static final String VARIABLE_PREFIX = "hyd";
 
-    private AnimationCompiler() {
-    }
-
     /**
      * Compiles an animation.
      *
