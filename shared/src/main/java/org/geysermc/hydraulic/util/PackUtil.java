@@ -1,18 +1,26 @@
 package org.geysermc.hydraulic.util;
 
+import com.google.common.base.Suppliers;
 import com.google.common.hash.Hashing;
 import com.google.common.hash.HashingOutputStream;
 import com.mojang.logging.LogUtils;
 import net.kyori.adventure.key.Key;
 import org.geysermc.hydraulic.Constants;
+import org.geysermc.hydraulic.HydraulicImpl;
+import org.geysermc.hydraulic.platform.mod.ModInfo;
+import org.geysermc.pack.bedrock.resource.BedrockResourcePack;
+import org.geysermc.pack.converter.PackConverter;
 import org.geysermc.pack.converter.type.model.ModelStitcher;
 import org.geysermc.pack.converter.util.JsonMappings;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
+import team.unnamed.creative.ResourcePack;
 import team.unnamed.creative.model.Model;
+import team.unnamed.creative.serialize.minecraft.MinecraftResourcePackReader;
 
 import java.io.IOException;
 import java.io.OutputStream;
+import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -20,6 +28,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 /**
@@ -27,6 +36,7 @@ import java.util.stream.Stream;
  */
 public class PackUtil {
     protected static final Logger LOGGER = LogUtils.getLogger();
+    private static final Supplier<UUID> HYDRAULIC_UUID = Suppliers.memoize(PackUtil::hydraulicUUID);
 
     public static String getTextureName(@NotNull String modelName) {
         // TODO Sometimes things end up in the minecraft namespace when they shouldn't.
@@ -108,6 +118,39 @@ public class PackUtil {
         }
 
         return keys;
+    }
+
+    /**
+     * Gets the uuid of a mod's pack, from the mod's files and Hydraulic's, so it changes when either does.
+     *
+     * @param mod the mod
+     * @return the pack uuid
+     */
+    public static UUID getPackUUID(@NotNull ModInfo mod) {
+        return UUID.nameUUIDFromBytes((getModUUID(mod.roots()) + "/" + HYDRAULIC_UUID.get()).getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static UUID hydraulicUUID() {
+        HydraulicImpl hydraulic = HydraulicImpl.instance();
+        List<Path> roots = new ArrayList<>(hydraulic.mod(Constants.MOD_ID).roots());
+
+        // Outside dev these are bundled in Hydraulic's jar, so already hashed
+        if (hydraulic.isDev()) {
+            Stream.of(PackConverter.class, BedrockResourcePack.class, ResourcePack.class, MinecraftResourcePackReader.class)
+                .map(PackUtil::codeSource)
+                .distinct()
+                .forEach(roots::add);
+        }
+
+        return getModUUID(roots);
+    }
+
+    private static Path codeSource(Class<?> clazz) {
+        try {
+            return Path.of(clazz.getProtectionDomain().getCodeSource().getLocation().toURI());
+        } catch (URISyntaxException e) {
+            throw new IllegalStateException("Failed to find the jar of " + clazz.getName(), e);
+        }
     }
 
     public static UUID getModUUID(Collection<Path> modRoots) {
