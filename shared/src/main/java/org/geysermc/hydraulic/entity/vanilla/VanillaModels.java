@@ -262,6 +262,10 @@ public final class VanillaModels {
 
             List<Summary.Invocation> invocations = new ArrayList<>();
             for (Summary.Invocation inherited : parent.invocations()) {
+                // A constructor's this(...) call is already folded into its assignments
+                if (inherited.call() instanceof Value.InstanceCall(String _, String called, Value.This _, List<Value> _) && called.equals(CONSTRUCTOR)) {
+                    continue;
+                }
                 invocations.add(new Summary.Invocation(inherited.condition() == null ? null : withArguments(inherited.condition(), args),
                         withArguments(inherited.call(), args))
                 );
