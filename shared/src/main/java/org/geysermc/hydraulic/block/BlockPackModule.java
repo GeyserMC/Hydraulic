@@ -13,6 +13,7 @@ import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
@@ -67,6 +68,7 @@ import team.unnamed.creative.model.ModelTexture;
 import team.unnamed.creative.model.ModelTextures;
 import team.unnamed.creative.texture.Texture;
 
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -509,7 +511,8 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
                     .lightEmission(defaultState.getLightEmission())
                     .destructibleByMining(block.defaultDestroyTime() < 0 ? UNBREAKABLE_DESTROY_TIME : block.defaultDestroyTime()) // TODO: Check
                     .selectionBox(baseSelectionBox)
-                    .collisionBoxes(baseCollisionBoxes);
+                    .collisionBoxes(baseCollisionBoxes)
+                    .interactable(isInteractable(block));
 
             builder.components(componentsBuilder.build());
 
@@ -569,6 +572,17 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
                 event.registerOverride(javaBlockStateBuilder.build(), customBlockState);
             }
         }
+    }
+
+    private static boolean isInteractable(@NotNull Block block) {
+        for (Class<?> type = block.getClass(); type != null && type != BlockBehaviour.class; type = type.getSuperclass()) {
+            for (Method method : type.getDeclaredMethods()) {
+                if (method.getName().equals("useWithoutItem") || method.getName().equals("useItemOn")) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     @Nullable
