@@ -31,7 +31,11 @@ dependencyResolutionManagement {
         maven("https://repo.spongepowered.org/repository/maven-public/")
 
         // Jitpack
-        maven("https://jitpack.io/")
+        maven("https://jitpack.io/") {
+            content {
+                includeGroup("com.github")
+            }
+        }
     }
 }
 
@@ -52,7 +56,11 @@ pluginManagement {
         maven("https://maven.fabricmc.net/")
 
         // Jitpack
-        maven("https://jitpack.io/")
+        maven("https://jitpack.io/") {
+            content {
+                includeGroup("com.github")
+            }
+        }
     }
 
     plugins {

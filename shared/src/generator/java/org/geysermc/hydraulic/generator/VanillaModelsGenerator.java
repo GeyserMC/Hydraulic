@@ -62,9 +62,6 @@ public final class VanillaModelsGenerator {
         "net.minecraft.client.animation."
     };
 
-    private VanillaModelsGenerator() {
-    }
-
     public static void main(String[] args) throws IOException {
         Path output = Path.of(args[0]);
         List<Path> jars = Arrays.stream(args).skip(1).map(Path::of).toList();

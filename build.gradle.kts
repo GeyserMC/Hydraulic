@@ -38,7 +38,11 @@ allprojects {
         maven("https://repo.nexomc.com/releases/")
 
         // Jitpack
-        maven("https://jitpack.io/")
+        maven("https://jitpack.io/") {
+            content {
+                includeGroup("com.github")
+            }
+        }
 
         // GeckoLib
         maven("https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/") {
