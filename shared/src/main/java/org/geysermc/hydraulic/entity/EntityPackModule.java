@@ -36,6 +36,9 @@ import org.geysermc.pack.converter.pipeline.ConverterPipeline;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -79,7 +82,13 @@ public class EntityPackModule extends TexturePackModule<EntityPackModule> {
         Set<Path> textureSources = new LinkedHashSet<>(context.mod().origin());
         textureSources.addAll(context.hydraulic().modJars());
         EntityScanner scanner = new EntityScanner(conduit, context.logger(), textureSources);
-        List<CustomEntity> entities = scanner.scan(context.hydraulic().modelLayerInfo(), context.hydraulic().entityRendererInfo());
+        List<CustomEntity> entities;
+        // Closing releases the extracted nested jars
+        try (URLClassLoader loader = conduit.classLoader()) {
+            entities = scanner.scan(context.hydraulic().modelLayerInfo(), context.hydraulic().entityRendererInfo());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
         this.entities.put(context.mod().id(), entities);
 
         for (CustomEntity entity : entities) {
