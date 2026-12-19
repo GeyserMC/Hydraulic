@@ -20,7 +20,7 @@ mojava = "0.0.1-SNAPSHOT"
 geckolib = "5.5.7"
 
 # Fabric
-fabric-loader = "0.19.5"
+fabric-loader = "0.20.0"
 fabric-api = "0.170.0+26.3"
 
 # NeoForge

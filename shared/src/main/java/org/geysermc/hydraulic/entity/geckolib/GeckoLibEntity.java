@@ -4,6 +4,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import net.minecraft.resources.Identifier;
+import org.geysermc.conduit.Value;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -15,20 +16,37 @@ import java.util.Map;
  * A modded entity drawn by a GeckoLib renderer, with the Bedrock geometry and animations it ships.
  *
  * @param id the entity type's identifier
- * @param geometry the entity's geo file
- * @param texture the texture it is drawn with, as {@code namespace:textures/...png}
+ * @param geometries the geo files it may be drawn with, in the order of {@code models}
+ * @param models the models it may be drawn with, the first by default
+ * @param textures the textures it may be drawn with, as {@code namespace:textures/...png}, the first by default
  * @param animations the entity's animation file, empty if it has none
  * @param clips the animations in that file, in order
  * @param heads the bones its renderer turns to face where the entity looks
  */
-public record GeckoLibEntity(@NotNull Identifier id, @NotNull JsonObject geometry, @NotNull String texture,
-                             @NotNull JsonObject animations, @NotNull List<Clip> clips, @NotNull List<String> heads
+public record GeckoLibEntity(@NotNull Identifier id, @NotNull List<JsonObject> geometries, @NotNull Variants models,
+                             @NotNull Variants textures, @NotNull JsonObject animations, @NotNull List<Clip> clips,
+                             @NotNull List<String> heads
 ) {
     static final int CONTROLLERS = 2;
     static final String ANIMATIONS = "animations";
 
     /**
      * Creates an entity, reading its clips from its animation file.
+     *
+     * @param id the entity type's identifier
+     * @param geometries the geo files it may be drawn with, in the order of {@code models}
+     * @param models the models it may be drawn with, the first by default
+     * @param textures the textures it may be drawn with, the first by default
+     * @param animations the entity's animation file
+     * @param heads the bones its renderer turns to face where the entity looks
+     */
+    public GeckoLibEntity(@NotNull Identifier id, @NotNull List<JsonObject> geometries, @NotNull Variants models,
+                          @NotNull Variants textures, @NotNull JsonObject animations, @NotNull List<String> heads) {
+        this(id, geometries, models, textures, animations, Clip.of(animations), heads);
+    }
+
+    /**
+     * Creates an entity drawn with a single model and texture, reading its clips from its animation file.
      *
      * @param id the entity type's identifier
      * @param geometry the entity's geo file
@@ -38,7 +56,19 @@ public record GeckoLibEntity(@NotNull Identifier id, @NotNull JsonObject geometr
      */
     public GeckoLibEntity(@NotNull Identifier id, @NotNull JsonObject geometry, @NotNull String texture,
                           @NotNull JsonObject animations, @NotNull List<String> heads) {
-        this(id, geometry, texture, animations, Clip.of(animations), heads);
+        this(id, List.of(geometry), new Variants(List.of(id.toString()), null), new Variants(List.of(texture), null), animations, heads);
+    }
+
+    /**
+     * Resources an entity picks between as it is drawn, such as its baby model or its variants' textures.
+     *
+     * @param ids the resources' identifiers, the first used by default
+     * @param selector computes the identifier of the one in use from the entity, or null if there is only one
+     */
+    public record Variants(@NotNull List<String> ids, @Nullable Value selector) {
+        public Variants {
+            ids = List.copyOf(ids);
+        }
     }
 
     /**

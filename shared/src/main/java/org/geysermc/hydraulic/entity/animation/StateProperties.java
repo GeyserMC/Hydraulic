@@ -40,6 +40,17 @@ public final class StateProperties implements AnimationCompiler.StateResolver {
         "deathTime", new Value.InstanceField(ENTITY, LIVING_ENTITY, "deathTime")
     );
 
+    /**
+     * Gets how the entity fills a render state field vanilla's renderers fill in.
+     *
+     * @param field the field
+     * @return the value, computed from the entity as the first parameter, or null if it isn't one of them
+     */
+    @Nullable
+    public static Value vanilla(@NotNull String field) {
+        return VANILLA.get(field);
+    }
+
     private final String namespace;
     private final Summary extract;
     private final int reserved;

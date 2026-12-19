@@ -9,6 +9,8 @@ import org.geysermc.pack.bedrock.resource.entity.ClientEntity;
 import org.geysermc.pack.bedrock.resource.entity.Entity;
 import org.geysermc.pack.bedrock.resource.entity.cliententity.Description;
 import org.geysermc.pack.bedrock.resource.entity.cliententity.description.Scripts;
+import org.geysermc.pack.bedrock.resource.render_controllers.rendercontrollers.Arrays;
+import org.geysermc.pack.bedrock.resource.render_controllers.rendercontrollers.RenderControllers;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
@@ -27,9 +29,10 @@ public final class GeckoLibPack {
      *
      * @param pack the pack to write to
      * @param entity the entity
-     * @param texture the texture it is drawn with, as a path in the pack without its extension
+     * @param textures the textures it may be drawn with, as paths in the pack without their extension, in the order of
+     *                 {@link GeckoLibEntity#textures()}
      */
-    public static void write(@NotNull BedrockResourcePack pack, @NotNull GeckoLibEntity entity, @NotNull String texture) {
+    public static void write(@NotNull BedrockResourcePack pack, @NotNull GeckoLibEntity entity, @NotNull List<String> textures) {
         String path = entity.id().getPath();
         JsonObject animations = animations(entity);
         JsonObject controllers = controllers(entity);
@@ -54,12 +57,22 @@ public final class GeckoLibPack {
             animate.add(Map.of("look_at", "1"));
         }
 
+        Map<String, String> geometries = new LinkedHashMap<>();
+        Map<String, String> bedrockTextures = new LinkedHashMap<>();
+        for (int i = 0; i < entity.geometries().size(); i++) {
+            geometries.put(key(i), geometryId(entity.id(), i));
+        }
+
+        for (int i = 0; i < textures.size(); i++) {
+            bedrockTextures.put(key(i), textures.get(i));
+        }
+
         Description description = new Description();
         description.identifier(entity.id().toString());
         description.materials(Map.of("default", "entity_alphatest"));
-        description.textures(Map.of("default", texture));
-        description.geometry(Map.of("default", "geometry." + name(entity.id())));
-        description.renderControllers(new String[] { "controller.render.default" });
+        description.textures(bedrockTextures);
+        description.geometry(geometries);
+        description.renderControllers(new String[] { renderController(pack, entity, geometries.size(), textures.size()) });
         description.animations(names);
 
         Scripts scripts = new Scripts();
@@ -84,29 +97,97 @@ public final class GeckoLibPack {
      */
     @NotNull
     public static String property(@NotNull Identifier id, int slot) {
-        return id.getNamespace() + ":geckolib_" + slot;
+        return property(id, String.valueOf(slot));
+    }
+
+    /**
+     * Gets the identifier of the entity property which of an entity's resources it is drawn with is sent in.
+     *
+     * @param id the entity type's identifier
+     * @param name what the resources are, {@code model} or {@code texture}
+     * @return the property's identifier
+     */
+    @NotNull
+    public static String property(@NotNull Identifier id, @NotNull String name) {
+        return id.getNamespace() + ":geckolib_" + name;
+    }
+
+    // Writes a render controller picking the model and texture from what the server sends, unless there's only one of each
+    @NotNull
+    private static String renderController(@NotNull BedrockResourcePack pack, @NotNull GeckoLibEntity entity, int geometries, int textures) {
+        if (geometries == 1 && textures == 1) {
+            return "controller.render.default";
+        }
+
+        String id = "controller.render." + name(entity.id());
+        Arrays arrays = new Arrays();
+        RenderControllers selector = new RenderControllers();
+        selector.materials(List.of(Map.of("*", "Material.default")));
+        if (geometries > 1) {
+            arrays.geometries(Map.of("Array.models", keys("Geometry.", geometries)));
+            selector.geometry("Array.models[query.property('" + property(entity.id(), "model") + "')]");
+        } else {
+            selector.geometry("Geometry.default");
+        }
+
+        if (textures > 1) {
+            arrays.textures(Map.of("Array.textures", keys("Texture.", textures)));
+            selector.textures(new String[] { "Array.textures[query.property('" + property(entity.id(), "texture") + "')]" });
+        } else {
+            selector.textures(new String[] { "Texture.default" });
+        }
+
+        selector.arrays(arrays);
+
+        org.geysermc.pack.bedrock.resource.render_controllers.RenderControllers file = new org.geysermc.pack.bedrock.resource.render_controllers.RenderControllers();
+        file.formatVersion("1.10.0");
+        file.renderControllers(Map.of(id, selector));
+        pack.addRenderController(file, "render_controllers/" + entity.id().getPath() + ".render_controllers.json");
+        return id;
+    }
+
+    @NotNull
+    private static String[] keys(@NotNull String prefix, int count) {
+        String[] keys = new String[count];
+        for (int i = 0; i < count; i++) {
+            keys[i] = prefix + key(i);
+        }
+
+        return keys;
+    }
+
+    @NotNull
+    private static String key(int index) {
+        return index == 0 ? "default" : "variant" + index;
+    }
+
+    @NotNull
+    private static String geometryId(@NotNull Identifier id, int index) {
+        return "geometry." + name(id) + (index == 0 ? "" : ".variant" + index);
     }
 
     @NotNull
     static JsonObject geometry(@NotNull GeckoLibEntity entity) {
-        JsonObject first = entity.geometry().getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject().deepCopy();
-        first.getAsJsonObject("description").addProperty("identifier", "geometry." + name(entity.id()));
-        if (first.get("bones") instanceof JsonArray bones) {
-            for (JsonElement bone : bones) {
-                JsonObject object = bone.getAsJsonObject();
-                for (String key : List.of("name", "parent")) {
-                    if (object.has(key)) {
-                        object.addProperty(key, sanitizeBone(object.get(key).getAsString()));
+        JsonArray geometries = new JsonArray();
+        for (int i = 0; i < entity.geometries().size(); i++) {
+            JsonObject first = entity.geometries().get(i).getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject().deepCopy();
+            first.getAsJsonObject("description").addProperty("identifier", geometryId(entity.id(), i));
+            if (first.get("bones") instanceof JsonArray bones) {
+                for (JsonElement bone : bones) {
+                    JsonObject object = bone.getAsJsonObject();
+                    for (String key : List.of("name", "parent")) {
+                        if (object.has(key)) {
+                            object.addProperty(key, sanitizeBone(object.get(key).getAsString()));
+                        }
                     }
                 }
             }
+
+            geometries.add(first);
         }
 
-        JsonArray geometries = new JsonArray();
-        geometries.add(first);
-
         JsonObject file = new JsonObject();
-        file.add("format_version", entity.geometry().get("format_version"));
+        file.add("format_version", entity.geometries().getFirst().get("format_version"));
         file.add("minecraft:geometry", geometries);
         return file;
     }

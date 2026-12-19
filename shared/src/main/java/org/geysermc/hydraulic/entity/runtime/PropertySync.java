@@ -86,6 +86,18 @@ public final class PropertySync {
     }
 
     /**
+     * Sends which of several resources an entity is drawn with, as an index into them.
+     *
+     * @param type the entity type
+     * @param property the property, as registered with Geyser
+     * @param value computes the identifier of the resource in use from the entity
+     * @param ids the resources' identifiers, in the order their indices refer to
+     */
+    public void addChoice(@NotNull Identifier type, @NotNull GeyserIntEntityProperty property, @NotNull Value value, @NotNull List<String> ids) {
+        this.addProperty(type, property, entity -> ids.indexOf(String.valueOf(this.evaluator.evaluate(value, entity))));
+    }
+
+    /**
      * Sends which texture an entity is drawn with, as an index into its textures.
      *
      * @param type the entity type

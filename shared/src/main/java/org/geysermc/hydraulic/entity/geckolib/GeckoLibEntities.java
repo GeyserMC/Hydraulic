@@ -62,7 +62,7 @@ public final class GeckoLibEntities {
 
         for (GeckoLibEntity entity : entities) {
             try {
-                GeckoLibPack.write(pack, entity, textures.apply(entity.texture()));
+                GeckoLibPack.write(pack, entity, entity.textures().ids().stream().map(textures).toList());
             } catch (RuntimeException e) {
                 logger.warn("Could not convert GeckoLib entity {}", entity.id(), e);
             }
@@ -91,6 +91,18 @@ public final class GeckoLibEntities {
 
                 sync.addProperty(entity.id(), property, animator.slot(slot));
             }
+
+            choice(event, sync, entity, "model", entity.models());
+            choice(event, sync, entity, "texture", entity.textures());
+        }
+    }
+
+    private static void choice(@NotNull GeyserDefineEntityPropertiesEvent event, @NotNull PropertySync sync,
+                               @NotNull GeckoLibEntity entity, @NotNull String name, @NotNull GeckoLibEntity.Variants variants) {
+        if (variants.selector() != null) {
+            GeyserIntEntityProperty property = event.registerIntegerProperty(Identifier.of(entity.id().toString()),
+                    Identifier.of(GeckoLibPack.property(entity.id(), name)), 0, variants.ids().size() - 1, 0);
+            sync.addChoice(entity.id(), property, variants.selector(), variants.ids());
         }
     }
 
