@@ -20,8 +20,11 @@ import team.unnamed.creative.serialize.minecraft.MinecraftResourcePackReader;
 
 import java.io.IOException;
 import java.io.OutputStream;
+import java.io.UncheckedIOException;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystem;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -132,17 +135,30 @@ public class PackUtil {
 
     private static UUID hydraulicUUID() {
         HydraulicImpl hydraulic = HydraulicImpl.instance();
-        List<Path> roots = new ArrayList<>(hydraulic.mod(Constants.MOD_ID).roots());
+        StringBuilder hashes = new StringBuilder(getModUUID(hydraulic.mod(Constants.MOD_ID).roots()).toString());
 
-        // Outside dev these are bundled in Hydraulic's jar, so already hashed
+        // Outside dev these are bundled in Hydraulic's jar, so already hashed. In dev the mod's roots don't hold shared's classes.
         if (hydraulic.isDev()) {
-            Stream.of(PackConverter.class, BedrockResourcePack.class, ResourcePack.class, MinecraftResourcePackReader.class)
+            Stream.of(HydraulicImpl.class, PackConverter.class, BedrockResourcePack.class, ResourcePack.class, MinecraftResourcePackReader.class)
                 .map(PackUtil::codeSource)
                 .distinct()
-                .forEach(roots::add);
+                .forEach(source -> hashes.append('/').append(contentUUID(source)));
         }
 
-        return getModUUID(roots);
+        return UUID.nameUUIDFromBytes(hashes.toString().getBytes(StandardCharsets.UTF_8));
+    }
+
+    // Hashes a jar's entries rather than its bytes, as the dev shared jar is rewritten on every launch
+    private static UUID contentUUID(Path source) {
+        if (!Files.isRegularFile(source)) {
+            return getModUUID(List.of(source));
+        }
+
+        try (FileSystem jar = FileSystems.newFileSystem(source)) {
+            return getModUUID(List.of(jar.getPath("/")));
+        } catch (IOException e) {
+            throw new UncheckedIOException("Failed to read " + source, e);
+        }
     }
 
     private static Path codeSource(Class<?> clazz) {
