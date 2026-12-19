@@ -61,7 +61,11 @@ public final class GeckoLibEntities {
         }
 
         for (GeckoLibEntity entity : entities) {
-            GeckoLibPack.write(pack, entity, textures.apply(entity.texture()));
+            try {
+                GeckoLibPack.write(pack, entity, textures.apply(entity.texture()));
+            } catch (RuntimeException e) {
+                logger.warn("Could not convert GeckoLib entity {}", entity.id(), e);
+            }
         }
     }
 

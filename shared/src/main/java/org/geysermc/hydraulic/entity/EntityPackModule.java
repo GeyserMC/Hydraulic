@@ -110,7 +110,11 @@ public class EntityPackModule extends TexturePackModule<EntityPackModule> {
 
         context.logger().info("Entities to convert: {} in mod {}", entities.size(), context.mod().id());
         for (CustomEntity entity : entities) {
-            this.convertModel(context, entity);
+            try {
+                this.convertModel(context, entity);
+            } catch (RuntimeException e) {
+                context.logger().warn("Could not convert entity {}", entity.id(), e);
+            }
         }
     }
 

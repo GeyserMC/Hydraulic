@@ -134,9 +134,13 @@ public final class EntityScanner {
 
         List<Renderer> renderers = new ArrayList<>();
         Consumer<EntityRendererRegistration> onRenderer = registration -> {
-            Renderer renderer = this.renderer(vm, registration);
-            if (renderer != null) {
-                renderers.add(renderer);
+            try {
+                Renderer renderer = this.renderer(vm, registration);
+                if (renderer != null) {
+                    renderers.add(renderer);
+                }
+            } catch (RuntimeException | LinkageError e) {
+                this.logger.warn("Could not read the renderer registered for {}", registration.type(), e);
             }
         };
         vm.intercept(rendererInfo.registryClass());
@@ -149,48 +153,53 @@ public final class EntityScanner {
 
         List<CustomEntity> entities = new ArrayList<>();
         for (Renderer renderer : renderers) {
-            Identifier id = types.get(renderer.entityClass());
-            if (id == null) {
-                id = renderer.id();
-            }
+            // One entity the scan can't follow shouldn't cost the mod its others
+            try {
+                Identifier id = types.get(renderer.entityClass());
+                if (id == null) {
+                    id = renderer.id();
+                }
 
-            if (id == null) {
-                this.logger.debug("Found a renderer for {} but could not find its entity type", renderer.entityClass());
-                continue;
-            }
-
-            if (renderer.entityClass() != null) {
-                this.entityClasses.put(id, renderer.entityClass());
-            }
-
-            ModelBinding binding = pickModelBinding(renderer.bindings(), layers);
-            if (binding == null && renderer.constructed() != null) {
-                GeckoLibEntity geckoLib = GeckoLibScanner.scan(vm, this.context, id, renderer.constructed(), this.logger);
-                if (geckoLib != null) {
-                    this.geckoLibEntities.add(geckoLib);
+                if (id == null) {
+                    this.logger.debug("Found a renderer for {} but could not find its entity type", renderer.entityClass());
                     continue;
                 }
+
+                if (renderer.entityClass() != null) {
+                    this.entityClasses.put(id, renderer.entityClass());
+                }
+
+                ModelBinding binding = pickModelBinding(renderer.bindings(), layers);
+                if (binding == null && renderer.constructed() != null) {
+                    GeckoLibEntity geckoLib = GeckoLibScanner.scan(vm, this.context, id, renderer.constructed(), this.logger);
+                    if (geckoLib != null) {
+                        this.geckoLibEntities.add(geckoLib);
+                        continue;
+                    }
+                }
+
+                JavaEntityModel model = binding != null
+                        ? layers.get(layerKey(binding.namespace(), binding.path(), binding.layer()))
+                        : layers.get(layerKey(id.getNamespace(), id.getPath(), DEFAULT_LAYER));
+
+                if (model == null && binding != null) {
+                    model = VanillaModels.get().location(binding.namespace(), binding.path(), binding.layer());
+                }
+
+                if (model == null) {
+                    this.logger.debug("Could not find the model layer {} draws {} with", renderer.entityClass(), id);
+                    continue;
+                }
+
+                Summary extract = renderer.rendererClass() == null ? null : vm.summarize(renderer.rendererClass(), "extractRenderState", null);
+                int reserved = renderer.textures().size() > 1 ? 1 : 0;
+                CompiledAnimation animation = binding == null ? null : this.animation(vm, id, binding, model, extract, reserved, defaults);
+                entities.add(new CustomEntity(id, model, renderer.textures(), binding, animation, this.texture(id, renderer, extract),
+                        animation == null || renderer.entityClass() == null ? List.of() : clientCalls(vm, renderer.entityClass()))
+                );
+            } catch (RuntimeException | LinkageError e) {
+                this.logger.warn("Could not convert the entity drawn by {}", renderer.rendererClass(), e);
             }
-
-            JavaEntityModel model = binding != null
-                    ? layers.get(layerKey(binding.namespace(), binding.path(), binding.layer()))
-                    : layers.get(layerKey(id.getNamespace(), id.getPath(), DEFAULT_LAYER));
-
-            if (model == null && binding != null) {
-                model = VanillaModels.get().location(binding.namespace(), binding.path(), binding.layer());
-            }
-
-            if (model == null) {
-                this.logger.debug("Could not find the model layer {} draws {} with", renderer.entityClass(), id);
-                continue;
-            }
-
-            Summary extract = renderer.rendererClass() == null ? null : vm.summarize(renderer.rendererClass(), "extractRenderState", null);
-            int reserved = renderer.textures().size() > 1 ? 1 : 0;
-            CompiledAnimation animation = binding == null ? null : this.animation(vm, id, binding, model, extract, reserved, defaults);
-            entities.add(new CustomEntity(id, model, renderer.textures(), binding, animation, this.texture(id, renderer, extract),
-                    animation == null || renderer.entityClass() == null ? List.of() : clientCalls(vm, renderer.entityClass()))
-            );
         }
 
         return entities;
