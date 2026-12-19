@@ -19,6 +19,7 @@ import org.geysermc.hydraulic.entity.animation.StateProperties;
 import org.geysermc.hydraulic.entity.animation.Values;
 import org.geysermc.hydraulic.entity.conduit.EntityFactory;
 import org.geysermc.hydraulic.entity.conduit.EntityRendererRegistration;
+import org.geysermc.hydraulic.entity.conduit.EntityRenderers;
 import org.geysermc.hydraulic.entity.conduit.EntityType;
 import org.geysermc.hydraulic.entity.conduit.EntityTypeBuilder;
 import org.geysermc.hydraulic.entity.conduit.LivingEntityRenderer;
@@ -39,6 +40,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 
 /**
  * Scans a mod's jars for its entity types, the renderers registered for them, and the model
@@ -131,13 +133,16 @@ public final class EntityScanner {
         });
 
         List<Renderer> renderers = new ArrayList<>();
-        vm.intercept(rendererInfo.registryClass());
-        vm.capture(rendererInfo.captureChannel().get(), registration -> {
+        Consumer<EntityRendererRegistration> onRenderer = registration -> {
             Renderer renderer = this.renderer(vm, registration);
             if (renderer != null) {
                 renderers.add(renderer);
             }
-        });
+        };
+        vm.intercept(rendererInfo.registryClass());
+        vm.capture(rendererInfo.captureChannel().get(), onRenderer);
+        vm.intercept(EntityRenderers.class);
+        vm.capture(EntityRenderers.CAPTURE, onRenderer);
 
         vm.execute();
         this.logger.debug("Scan captured {} layer(s), {} entity type(s) and {} renderer(s)", layers.size(), types.size(), renderers.size());
