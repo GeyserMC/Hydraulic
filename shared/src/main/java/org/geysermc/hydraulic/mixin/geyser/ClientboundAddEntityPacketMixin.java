@@ -1,4 +1,4 @@
-package org.geysermc.hydraulic.mixin.ext;
+package org.geysermc.hydraulic.mixin.geyser;
 
 import org.geysermc.hydraulic.entity.CustomEntityTypes;
 import org.geysermc.hydraulic.entity.JavaEntityTypeHolder;

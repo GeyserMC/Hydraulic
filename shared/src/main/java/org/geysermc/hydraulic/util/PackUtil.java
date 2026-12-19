@@ -56,6 +56,33 @@ public class PackUtil {
     }
 
     /**
+     * Gets the terrain atlas id of a Java block texture, EG {@code mymod:block/rock} becomes {@code mymod:rock}.
+     *
+     * @param texture the Java texture
+     * @return the terrain atlas id
+     */
+    @NotNull
+    public static String blockTextureId(@NotNull Key texture) {
+        return texture.namespace() + ":" + blockTexturePath(texture);
+    }
+
+    /**
+     * Gets where a Java block texture from the given mod is written to in the Bedrock pack.
+     *
+     * @param modId the mod id
+     * @param texture the Java texture
+     * @return the path in the Bedrock pack, without the extension
+     */
+    @NotNull
+    public static String blockTextureLocation(@NotNull String modId, @NotNull Key texture) {
+        return String.format(Constants.BEDROCK_TEXTURE_LOCATION, "blocks/" + modId + "/" + blockTexturePath(texture)).replace(".png", "");
+    }
+
+    private static String blockTexturePath(@NotNull Key texture) {
+        return texture.value().replace("block/", "").replace(".png", "");
+    }
+
+    /**
      * Walks the parent chain of the given model upwards using the given provider.
      *
      * @param provider the provider to resolve parent models with

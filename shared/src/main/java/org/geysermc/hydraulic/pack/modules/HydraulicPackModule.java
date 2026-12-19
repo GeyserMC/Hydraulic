@@ -2,13 +2,13 @@ package org.geysermc.hydraulic.pack.modules;
 
 import com.google.auto.service.AutoService;
 import org.geysermc.hydraulic.Constants;
+import org.geysermc.hydraulic.block.CullingRules;
 import org.geysermc.hydraulic.pack.PackModule;
 import org.geysermc.hydraulic.pack.context.PackPostProcessContext;
 import org.geysermc.hydraulic.util.GeoUtil;
 import org.geysermc.pack.converter.util.JsonMappings;
 import org.jetbrains.annotations.NotNull;
 
-import java.lang.reflect.Field;
 import java.util.List;
 import java.util.Map;
 
@@ -31,8 +31,11 @@ public class HydraulicPackModule extends PackModule<HydraulicPackModule> {
                 }
             }
 
-            // Add the empty geometry
-            context.bedrockResourcePack().addBlockModel(GeoUtil.empty("geometry." + Constants.MOD_ID + ".empty"), "empty.json");
+            GeoUtil.addSharedGeometries(context.bedrockResourcePack());
+
+            // Add the culling rules for the vanilla leaves model and the shared fluid geometry
+            context.bedrockResourcePack().addExtraFile(CullingRules.sameBlock(CullingRules.VANILLA_LEAVES, "bone_0", false), CullingRules.path(CullingRules.VANILLA_LEAVES));
+            context.bedrockResourcePack().addExtraFile(CullingRules.sameBlock(CullingRules.FLUID, GeoUtil.FLUID_BONE, true), CullingRules.path(CullingRules.FLUID));
         });
     }
 

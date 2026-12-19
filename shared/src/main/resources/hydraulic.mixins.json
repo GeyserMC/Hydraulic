@@ -7,13 +7,14 @@
     "EntityInvoker",
     "ServerCommonPacketListenerImplMixin",
     "ServerWatchdogMixin",
-    "ext.ClientboundAddEntityPacketMixin",
-    "ext.JavaAddEntityTranslatorMixin",
-    "ext.BlockStateSerializerMixin",
-    "ext.ItemTranslatorMixin",
-    "ext.MinecraftResourcePackReaderImplMixin",
-    "ext.MinecraftTypesMixin",
-    "ext.ModelSerializerMixin"
+    "converter.VanillaPackProviderMixin",
+    "creative.BlockStateSerializerMixin",
+    "creative.MinecraftResourcePackReaderImplMixin",
+    "creative.ModelSerializerMixin",
+    "geyser.ClientboundAddEntityPacketMixin",
+    "geyser.ItemTranslatorMixin",
+    "geyser.JavaAddEntityTranslatorMixin",
+    "geyser.MinecraftTypesMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -22,7 +22,8 @@ public record ModInfo(
     @NotNull String version,
     @Nullable Path iconPath,
     @NotNull Collection<Path> roots,
-    @NotNull Collection<Path> origin
+    @NotNull Collection<Path> origin,
+    boolean library
 ) {
     @Nullable
     public Path resolveFile(String file) {

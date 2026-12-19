@@ -4,6 +4,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.Mob;
 import org.geysermc.geyser.api.util.Identifier;
 import org.geysermc.geyser.entity.BedrockEntityDefinition;
+import org.geysermc.geyser.entity.EntityTypeDefinition;
 import org.geysermc.geyser.entity.GeyserEntityType;
 import org.geysermc.geyser.entity.VanillaEntities;
 import org.geysermc.geyser.entity.VanillaEntityType;
@@ -16,6 +17,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -27,6 +29,8 @@ public final class CustomEntityTypes {
     public static final EntityType PLACEHOLDER = EntityType.ALLAY;
 
     private static final Map<net.minecraft.resources.Identifier, GeyserEntityType> TYPES = new ConcurrentHashMap<>();
+    // Geyser looks definitions up by the MCPL type, which every custom type shares, so ours are kept here
+    private static final Map<GeyserEntityType, EntityTypeDefinition<?>> DEFINITIONS = new ConcurrentHashMap<>();
     private static final Map<Spawn, Integer> SPAWNS = new ConcurrentHashMap<>();
     private static final Map<net.minecraft.resources.Identifier, String> CLASSES = new ConcurrentHashMap<>();
 
@@ -61,9 +65,20 @@ public final class CustomEntityTypes {
         VanillaEntityType<?> definition = isMob(key)
                 ? new VanillaEntityType<>(MobEntity::new, geyserType, type.getWidth(), type.getHeight(), 0f, bedrock, (List) VanillaEntities.GIANT.translators())
                 : new VanillaEntityType<>(Entity::new, geyserType, type.getWidth(), type.getHeight(), 0f, bedrock, List.of());
-        Registries.JAVA_ENTITY_TYPES.get().putIfAbsent(geyserType, definition);
+        DEFINITIONS.putIfAbsent(geyserType, definition);
 
         return geyserType;
+    }
+
+    /**
+     * Gets the definition of an entity type, including custom ones.
+     *
+     * @param type the entity type
+     * @return the definition, or empty if there is none
+     */
+    public static Optional<EntityTypeDefinition<?>> definition(@NotNull GeyserEntityType type) {
+        EntityTypeDefinition<?> custom = DEFINITIONS.get(type);
+        return custom != null ? Optional.of(custom) : type.definition();
     }
 
     /**
