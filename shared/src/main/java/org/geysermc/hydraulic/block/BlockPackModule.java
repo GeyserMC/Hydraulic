@@ -216,7 +216,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
                 String cullingId = CullingRules.identifier(entry.getValue());
 
                 // Already in the Hydraulic pack
-                boolean vanillaLeaves = leaves && entry.getValue().equals(CullingRules.VANILLA_LEAVES);
+                boolean vanillaLeaves = leaves && entry.getValue().equals(CullingRules.VANILLA_LEAVES_MODEL);
                 if (!vanillaLeaves && !cullingRules.containsKey(cullingId)) {
                     JsonObject rules = CullingRules.create(cullingId, cullingModels.get(entry.getValue()), leaves);
                     if (rules == null) {
@@ -387,6 +387,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
                     // Fluids have no block model, so use the shared geometry for the fluid height
                     componentsBuilder.geometry(GeometryComponent.builder()
                             .identifier(GeoUtil.fluidGeometry(state.getValue(LiquidBlock.LEVEL)))
+                            .culling(CullingRules.FLUID)
                             .build());
                 } else if (!isUnitCube(model.parent())) {
                     String namespace = geometryKey.namespace();

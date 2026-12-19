@@ -27,6 +27,9 @@ public class GeoUtil {
 
     public static final String EMPTY_GEOMETRY = sharedName(EMPTY_KEY);
 
+    // Referenced by the fluid culling rules
+    public static final String FLUID_BONE = "fluid";
+
     /**
      * Get the geometry name for a fluid level
      *
@@ -118,7 +121,7 @@ public class GeoUtil {
         cube.uv(uv);
 
         Bones bone = new Bones();
-        bone.name("fluid");
+        bone.name(FLUID_BONE);
         bone.pivot(new float[] { 0, 0, 0 });
         bone.cubes(List.of(cube));
 

@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import net.kyori.adventure.key.Key;
 import org.geysermc.hydraulic.Constants;
+import org.geysermc.hydraulic.util.GeoUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import team.unnamed.creative.base.CubeFace;
@@ -29,7 +30,10 @@ public final class CullingRules {
     private static final Set<CubeFace> LEAVES_SAME_BLOCK = Set.of(CubeFace.NORTH, CubeFace.WEST, CubeFace.UP);
 
     // Most modded leaves inherit their elements from this
-    public static final Key VANILLA_LEAVES = Key.key(Key.MINECRAFT_NAMESPACE, "block/leaves");
+    public static final Key VANILLA_LEAVES_MODEL = Key.key(Key.MINECRAFT_NAMESPACE, "block/leaves");
+    public static final String VANILLA_LEAVES = identifier(VANILLA_LEAVES_MODEL);
+
+    public static final String FLUID = Constants.MOD_ID + ":" + GeoUtil.FLUID_BONE;
 
     /**
      * Gets the culling rule identifier for a model, using the Hydraulic namespace for vanilla models.
@@ -69,7 +73,7 @@ public final class CullingRules {
             for (Map.Entry<CubeFace, ElementFace> entry : elements.get(i).faces().entrySet()) {
                 CubeFace cullFace = entry.getValue().cullFace();
                 if (cullFace != null) {
-                    rules.add(rule(i, entry.getKey(), cullFace, leaves));
+                    rules.add(rule("bone_" + i, entry.getKey(), cullFace, leaves && LEAVES_SAME_BLOCK.contains(cullFace) ? "same_block" : null));
                 }
             }
         }
@@ -78,30 +82,34 @@ public final class CullingRules {
     }
 
     /**
-     * Creates the culling rules for {@link #VANILLA_LEAVES}.
+     * Creates culling rules that hide every face of a single cube against the same block.
      *
+     * @param identifier the culling rule identifier
+     * @param bone the bone holding the cube
+     * @param permutationSides whether side faces only cull against the same permutation, for blocks whose height varies by state
      * @return the culling rules
      */
-    public static @NotNull JsonObject vanillaLeaves() {
+    public static @NotNull JsonObject sameBlock(@NotNull String identifier, @NotNull String bone, boolean permutationSides) {
         JsonArray rules = new JsonArray();
         for (CubeFace face : CubeFace.values()) {
-            rules.add(rule(0, face, face, true));
+            boolean side = face != CubeFace.UP && face != CubeFace.DOWN;
+            rules.add(rule(bone, face, face, permutationSides && side ? "same_block_permutation" : "same_block"));
         }
 
-        return wrap(identifier(VANILLA_LEAVES), rules);
+        return wrap(identifier, rules);
     }
 
-    private static @NotNull JsonObject rule(int bone, @NotNull CubeFace face, @NotNull CubeFace cullFace, boolean leaves) {
+    private static @NotNull JsonObject rule(@NotNull String bone, @NotNull CubeFace face, @NotNull CubeFace cullFace, @Nullable String condition) {
         JsonObject geometryPart = new JsonObject();
-        geometryPart.addProperty("bone", "bone_" + bone);
+        geometryPart.addProperty("bone", bone);
         geometryPart.addProperty("cube", 0);
         geometryPart.addProperty("face", name(face));
 
         JsonObject rule = new JsonObject();
         rule.add("geometry_part", geometryPart);
         rule.addProperty("direction", name(cullFace));
-        if (leaves && LEAVES_SAME_BLOCK.contains(cullFace)) {
-            rule.addProperty("condition", "same_block");
+        if (condition != null) {
+            rule.addProperty("condition", condition);
         }
 
         return rule;

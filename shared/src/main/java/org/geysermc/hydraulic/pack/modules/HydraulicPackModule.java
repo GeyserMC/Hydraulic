@@ -33,8 +33,9 @@ public class HydraulicPackModule extends PackModule<HydraulicPackModule> {
 
             GeoUtil.addSharedGeometries(context.bedrockResourcePack());
 
-            // Add the vanilla leaves culling rules
-            context.bedrockResourcePack().addExtraFile(CullingRules.vanillaLeaves(), CullingRules.path(CullingRules.identifier(CullingRules.VANILLA_LEAVES)));
+            // Add the culling rules for the vanilla leaves model and the shared fluid geometry
+            context.bedrockResourcePack().addExtraFile(CullingRules.sameBlock(CullingRules.VANILLA_LEAVES, "bone_0", false), CullingRules.path(CullingRules.VANILLA_LEAVES));
+            context.bedrockResourcePack().addExtraFile(CullingRules.sameBlock(CullingRules.FLUID, GeoUtil.FLUID_BONE, true), CullingRules.path(CullingRules.FLUID));
         });
     }
 
