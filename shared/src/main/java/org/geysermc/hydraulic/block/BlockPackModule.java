@@ -13,11 +13,11 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.block.state.properties.Property;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -551,7 +551,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
                         .javaId(Block.getId(state))
                         .blockHardness(block.defaultDestroyTime()) // TODO: Check
                         .canBreakWithHand(!state.requiresCorrectToolForDrops())
-                        .waterlogged(state.hasProperty(BlockStateProperties.WATERLOGGED) && state.getValue(BlockStateProperties.WATERLOGGED))
+                        .waterlogged(!fluid && state.getFluidState().is(Fluids.WATER))
                         .stateGroupId(blockId)
                         .pistonBehavior(pistonBehavior.name());
 
