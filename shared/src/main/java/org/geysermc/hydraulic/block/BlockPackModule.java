@@ -49,6 +49,7 @@ import org.geysermc.hydraulic.util.PackUtil;
 import org.geysermc.hydraulic.util.SingletonBlockGetter;
 import org.geysermc.pack.bedrock.resource.BedrockResourcePack;
 import org.geysermc.pack.bedrock.resource.Sounds;
+import org.geysermc.pack.bedrock.resource.textures.FlipbookTexture;
 import org.geysermc.pack.converter.type.model.ModelStitcher;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -57,6 +58,7 @@ import team.unnamed.creative.blockstate.Condition;
 import team.unnamed.creative.blockstate.MultiVariant;
 import team.unnamed.creative.blockstate.Selector;
 import team.unnamed.creative.blockstate.Variant;
+import team.unnamed.creative.metadata.animation.AnimationFrame;
 import team.unnamed.creative.metadata.animation.AnimationMeta;
 import team.unnamed.creative.model.Element;
 import team.unnamed.creative.model.ElementFace;
@@ -75,6 +77,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.function.Function;
+import java.util.stream.IntStream;
 
 @AutoService(PackModule.class)
 public class BlockPackModule extends PackModule<BlockPackModule> {
@@ -286,6 +289,19 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
                     AnimationMeta animationMeta = texture.meta().meta(AnimationMeta.class);
                     if (animationMeta != null) {
                         bedrockPack.addFlipbookTexture(id, outputLoc, animationMeta.frameTime());
+                        if (!animationMeta.frames().isEmpty()) {
+                            // Bedrock only has one tick rate, so repeat each frame index to match Java's per-frame times
+                            int[] times = animationMeta.frames().stream()
+                                    .mapToInt(f -> f.frameTime() == AnimationFrame.DELEGATE_FRAME_TIME ? animationMeta.frameTime() : f.frameTime())
+                                    .toArray();
+                            int tick = Arrays.stream(times).reduce(BlockPackModule::greatestCommonDivisor).orElse(1);
+                            int[] frames = IntStream.range(0, times.length)
+                                    .flatMap(i -> IntStream.generate(() -> animationMeta.frames().get(i).index()).limit(times[i] / tick))
+                                    .toArray();
+                            FlipbookTexture flipbook = bedrockPack.flipbookTextures().get(id);
+                            flipbook.ticksPerFrame(tick);
+                            flipbook.frames(frames);
+                        }
                     }
                 }
             }
@@ -919,5 +935,10 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
         }
 
         return box;
+    }
+
+    // Largest tick length that divides every frame time evenly
+    private static int greatestCommonDivisor(int a, int b) {
+        return b == 0 ? a : greatestCommonDivisor(b, a % b);
     }
 }
