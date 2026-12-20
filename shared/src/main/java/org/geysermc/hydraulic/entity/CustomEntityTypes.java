@@ -15,6 +15,8 @@ import org.geysermc.mcprotocollib.protocol.data.game.entity.type.EntityType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -59,10 +61,11 @@ public final class CustomEntityTypes {
 
         // Mobs move and turn the way vanilla's do, rather than snapping to every packet the server sends. Just
         // use a giant as it's a mob entity
-        VanillaEntityType<?> definition = isMob(key)
-                ? new VanillaEntityType<>(MobEntity::new, geyserType, type.getWidth(), type.getHeight(), 0f, bedrock, (List) VanillaEntities.GIANT.translators())
-                : new VanillaEntityType<>(Entity::new, geyserType, type.getWidth(), type.getHeight(), 0f, bedrock, List.of());
-        DEFINITIONS.putIfAbsent(geyserType, definition);
+        boolean mob = isMob(key);
+        // Pad with nulls so Geyser quietly skips the metadata ids mods add
+        List translators = new ArrayList<>(mob ? VanillaEntities.GIANT.translators() : List.of());
+        translators.addAll(Collections.nCopies(255 - translators.size(), null));
+        DEFINITIONS.putIfAbsent(geyserType, new VanillaEntityType<>(mob ? MobEntity::new : Entity::new, geyserType, type.getWidth(), type.getHeight(), 0f, bedrock, translators));
 
         return geyserType;
     }
