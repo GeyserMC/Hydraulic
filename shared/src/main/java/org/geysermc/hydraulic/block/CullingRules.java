@@ -34,6 +34,7 @@ public final class CullingRules {
     public static final String VANILLA_LEAVES = identifier(VANILLA_LEAVES_MODEL);
 
     public static final String FLUID = Constants.MOD_ID + ":" + GeoUtil.FLUID_BONE;
+    public static final String CUBE = Constants.MOD_ID + ":" + GeoUtil.CUBE_BONE;
 
     /**
      * Gets the culling rule identifier for a model, using the Hydraulic namespace for vanilla models.
@@ -97,6 +98,20 @@ public final class CullingRules {
         }
 
         return wrap(identifier, rules);
+    }
+
+    /**
+     * Creates the culling rules for {@link #VANILLA_LEAVES_MODEL}.
+     *
+     * @return the culling rules
+     */
+    public static @NotNull JsonObject vanillaLeaves() {
+        JsonArray rules = new JsonArray();
+        for (CubeFace face : CubeFace.values()) {
+            rules.add(rule("bone_0", face, face, LEAVES_SAME_BLOCK.contains(face) ? "same_block" : null));
+        }
+
+        return wrap(VANILLA_LEAVES, rules);
     }
 
     private static @NotNull JsonObject rule(@NotNull String bone, @NotNull CubeFace face, @NotNull CubeFace cullFace, @Nullable String condition) {

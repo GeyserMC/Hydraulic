@@ -6,6 +6,7 @@ import net.kyori.adventure.key.Key;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.DefaultedRegistry;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.StringRepresentable;
@@ -67,6 +68,7 @@ import team.unnamed.creative.model.ModelTextures;
 import team.unnamed.creative.texture.Texture;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -418,6 +420,12 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
                     componentsBuilder.geometry(GeometryComponent.builder()
                             .identifier(geoName)
                             .culling(geometryCulling.get(geometryKey))
+                            .build());
+                } else if (Arrays.stream(Direction.values()).allMatch(direction -> state.skipRendering(state, direction))) {
+                    // Java hides every face against the same block (e.g. glass), which needs a culling rule full_block ignores
+                    componentsBuilder.geometry(GeometryComponent.builder()
+                            .identifier(GeoUtil.CUBE_GEOMETRY)
+                            .culling(CullingRules.CUBE)
                             .build());
                 } else {
                     componentsBuilder.geometry(GeometryComponent.builder()
