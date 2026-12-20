@@ -76,9 +76,7 @@ dependencies {
     localRuntime(libs.bundles.configurate)
     shadow(libs.bundles.configurate) { isTransitive = false }
 
-    // Conduit is needed at runtime, but its plugin only adds it to implementation, so it is shaded in here.
-    // TODO Make the plugin expose its runtime dependency so this workaround can go.
-    dependencies.addProvider("shadow", conduit.version.map { "dev.opencollab:conduit:$it" })
+    shadow(conduit.dependency)
 
     localRuntime(libs.geyser.neoforge) { isTransitive = false }
 }
