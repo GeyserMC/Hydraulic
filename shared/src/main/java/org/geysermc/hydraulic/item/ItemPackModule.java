@@ -16,6 +16,7 @@ import org.geysermc.geyser.api.item.custom.v2.NonVanillaCustomItemDefinition;
 import org.geysermc.geyser.api.item.custom.v2.component.geyser.GeyserBlockPlacer;
 import org.geysermc.geyser.api.item.custom.v2.component.geyser.GeyserChargeable;
 import org.geysermc.geyser.api.item.custom.v2.component.geyser.GeyserItemDataComponents;
+import org.geysermc.geyser.api.util.Unit;
 import org.geysermc.hydraulic.pack.PackLogListener;
 import org.geysermc.hydraulic.pack.PackModule;
 import org.geysermc.hydraulic.pack.TexturePackModule;
@@ -338,6 +339,11 @@ public class ItemPackModule extends TexturePackModule<ItemPackModule> {
                     );
 
                     CreativeMappings.setupBlock(block, customItemOptions);
+                }
+
+                // Spawn eggs can spawn multiple if this isnt set
+                if (item instanceof SpawnEggItem) {
+                    customItemDefinition.component(GeyserItemDataComponents.ENTITY_PLACER, Unit.INSTANCE);
                 }
 
                 // Put the song name onto a second line of the name like Bedrock does
