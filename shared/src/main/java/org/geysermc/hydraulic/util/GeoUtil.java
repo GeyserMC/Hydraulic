@@ -1,5 +1,6 @@
 package org.geysermc.hydraulic.util;
 
+import net.kyori.adventure.key.Key;
 import org.geysermc.hydraulic.Constants;
 import org.geysermc.pack.bedrock.resource.BedrockResourcePack;
 import org.geysermc.pack.bedrock.resource.models.entity.ModelEntity;
@@ -44,6 +45,31 @@ public class GeoUtil {
     @NotNull
     public static String fluidGeometry(int level) {
         return sharedName(fluidKey(level));
+    }
+
+    /**
+     * Gets the name of a model without its type folder, keeping deeper folders so
+     * {@code mod:block/oak/leaves} and {@code mod:block/maple/leaves} don't collide.
+     * Must match the geometry names PackConverter's ModelConverter writes.
+     *
+     * @param model the model key, e.g. {@code mod:block/oak/leaves}
+     * @return the name, e.g. {@code oak.leaves}
+     */
+    @NotNull
+    public static String modelName(@NotNull Key model) {
+        String value = model.value();
+        return value.substring(value.indexOf('/') + 1).replace('/', '.');
+    }
+
+    /**
+     * Gets the geometry identifier PackConverter gives a block model.
+     *
+     * @param model the model key
+     * @return the geometry identifier
+     */
+    @NotNull
+    public static String modelGeometry(@NotNull Key model) {
+        return "geometry." + (model.namespace().equals(Key.MINECRAFT_NAMESPACE) ? "" : model.namespace() + ".") + modelName(model);
     }
 
     public static void addSharedGeometries(@NotNull BedrockResourcePack pack) {

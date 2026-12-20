@@ -2,12 +2,10 @@ package org.geysermc.hydraulic.block;
 
 import net.kyori.adventure.key.Key;
 import net.minecraft.world.level.block.state.BlockState;
-import org.geysermc.hydraulic.pack.PackLogListener;
 import org.geysermc.hydraulic.pack.context.PackPreProcessContext;
 import org.geysermc.hydraulic.util.PackUtil;
 import org.geysermc.pack.bedrock.resource.BedrockResourcePack;
 import org.geysermc.pack.bedrock.resource.textures.terraintexture.texturedata.textures.Variations;
-import org.geysermc.pack.converter.type.model.ModelStitcher;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import team.unnamed.creative.blockstate.Variant;
@@ -18,6 +16,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 
 /**
  * Turns weighted blockstate variants that only differ in textures into Bedrock texture variations,
@@ -42,15 +41,16 @@ public class TextureVariations {
      * @param definition the model definition of the state
      * @param materials the materials to look up each variant's textures in
      * @param atlasTextures the non-animated block textures this mod adds to the terrain atlas
+     * @param stitch stitches a model, reusing earlier results
      */
     public void collect(@NotNull PackPreProcessContext<?> context, @NotNull BlockState state, @NotNull ModelDefinition definition,
-                        @NotNull Materials materials, @NotNull Set<String> atlasTextures) {
+                        @NotNull Materials materials, @NotNull Set<String> atlasTextures, @NotNull Function<Model, Model> stitch) {
         List<Variant> variants = definition.variants();
         if (variants.size() < 2) {
             return;
         }
 
-        List<Map<String, String>> variantTextures = variantTextures(context, definition, materials);
+        List<Map<String, String>> variantTextures = variantTextures(context, definition, materials, stitch);
         if (variantTextures == null) {
             return;
         }
@@ -110,9 +110,8 @@ public class TextureVariations {
      */
     @Nullable
     private static List<Map<String, String>> variantTextures(@NotNull PackPreProcessContext<?> context, @NotNull ModelDefinition definition,
-                                                             @NotNull Materials materials) {
+                                                             @NotNull Materials materials, @NotNull Function<Model, Model> stitch) {
         Variant first = definition.variant();
-        PackLogListener logListener = new PackLogListener(context.logger());
 
         Model firstStitched = null;
         List<Map<String, String>> textures = new ArrayList<>();
@@ -122,10 +121,11 @@ public class TextureVariations {
             }
 
             Model model = variant == first ? definition.model() : context.modelProvider().model(variant.model());
-            Model stitched = model == null ? null : new ModelStitcher(context.modelProvider(), model, logListener).stitch();
-            if (stitched == null) {
+            if (model == null) {
                 return null;
             }
+
+            Model stitched = stitch.apply(model);
 
             if (firstStitched == null) {
                 firstStitched = stitched;

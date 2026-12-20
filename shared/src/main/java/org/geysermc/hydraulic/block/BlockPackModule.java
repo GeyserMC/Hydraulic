@@ -20,7 +20,6 @@ import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.geysermc.geyser.api.block.custom.CustomBlockData;
 import org.geysermc.geyser.api.block.custom.CustomBlockPermutation;
@@ -35,7 +34,6 @@ import org.geysermc.geyser.api.block.custom.nonvanilla.JavaBlockState;
 import org.geysermc.geyser.api.block.custom.nonvanilla.JavaBoundingBox;
 import org.geysermc.geyser.api.event.lifecycle.GeyserDefineCustomBlocksEvent;
 import org.geysermc.geyser.level.physics.PistonBehavior;
-import org.geysermc.geyser.util.MathUtils;
 import org.geysermc.hydraulic.Constants;
 import org.geysermc.hydraulic.item.CreativeMappings;
 import org.geysermc.hydraulic.pack.PackLogListener;
@@ -76,12 +74,15 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiFunction;
+import java.util.function.Function;
 
 @AutoService(PackModule.class)
 public class BlockPackModule extends PackModule<BlockPackModule> {
     private static final String STATE_CONDITION = "query.block_property('%s') == %s";
     // TODO: Use destructible_by_mining false for unbreakable blocks once Geyser's API supports it
     private static final float UNBREAKABLE_DESTROY_TIME = 1_000_000f;
+    // Most collision boxes a Bedrock block can have
+    private static final int MAX_COLLISION_BOXES = 16;
     // Render methods without backface culling
     private static final Set<String> DOUBLE_SIDED_RENDER_METHODS = Set.of("double_sided", "alpha_test", "alpha_test_to_opaque");
 
@@ -127,22 +128,12 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
         }
 
         ModStorage storage = context.storage();
-        if (storage.materials().materials().isEmpty()) {
-            PackLogListener packLogListener = new PackLogListener(context.logger());
 
-            Materials materials = new Materials();
-            for (Model model : context.assets(ResourcePack::models)) {
-                Model stitchedModel = new ModelStitcher(context.modelProvider(), model, packLogListener).stitch();
-                if (stitchedModel == null) {
-                    context.logger().warn("Could not find a stitched model for block {}", model.key());
-                    continue;
-                }
-
-                materials.addMaterial(model.key().toString(), createMaterial(stitchedModel));
-            }
-
-            storage.materials(materials);
-        }
+        // Many states share one model, so stitch each model once
+        PackLogListener logListener = new PackLogListener(context.logger());
+        Map<Key, Model> stitchedModels = new HashMap<>();
+        Function<Model, Model> stitch = model -> stitchedModels.computeIfAbsent(model.key(),
+                k -> new ModelStitcher(context.modelProvider(), model, logListener).stitch());
 
         // Check for empty models and pick each block's render method
         List<Block> blocks = context.registryValues(BuiltInRegistries.BLOCK);
@@ -162,20 +153,18 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
                 Key key = model.key();
                 stateModels.put(state, model);
 
-                // Models from other mods or vanilla (e.g. minecraft:block/basalt) aren't covered above
                 if (storage.materials().material(key.toString()) == null) {
-                    Model stitchedModel = new ModelStitcher(context.modelProvider(), model, new PackLogListener(context.logger())).stitch();
-                    storage.materials().addMaterial(key.toString(), createMaterial(stitchedModel));
+                    storage.materials().addMaterial(key.toString(), createMaterial(stitch.apply(model)));
                 }
 
-                this.textureVariations.collect(context, state, definition, storage.materials(), atlasTextures);
+                this.textureVariations.collect(context, state, definition, storage.materials(), atlasTextures, stitch);
 
                 // Skip unit cube models
                 if (isUnitCube(model.parent())) {
                     continue;
                 }
 
-                Model stitchedModel = new ModelStitcher(context.modelProvider(), model, new PackLogListener(context.logger())).stitch();
+                Model stitchedModel = stitch.apply(model);
 
                 // Track which uvlocked variants get baked geometry (generated in CustomModelConverter)
                 Variant variant = definition.variant();
@@ -232,8 +221,6 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
                 geometryCulling.put(entry.getKey(), cullingId);
             }
         }
-
-        storage.save();
     }
 
     /**
@@ -356,8 +343,8 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
             boolean fluid = block instanceof LiquidBlock;
 
             // Calculate the base selection and collision boxes for the block
-            BoxComponent baseSelectionBox = createBoxComponent(defaultState.getShape(new SingletonBlockGetter(defaultState), BlockPos.ZERO), 0, 0, true);
-            BoxComponent baseCollisionBox = createBoxComponent(defaultState.getCollisionShape(new SingletonBlockGetter(defaultState), BlockPos.ZERO), 0, 0, false);
+            BoxComponent baseSelectionBox = createSelectionBox(defaultState.getShape(new SingletonBlockGetter(defaultState), BlockPos.ZERO), 0, 0);
+            List<BoxComponent> baseCollisionBoxes = createCollisionBoxes(defaultState.getCollisionShape(new SingletonBlockGetter(defaultState), BlockPos.ZERO), 0, 0);
 
             List<CustomBlockPermutation> permutations = new ArrayList<>();
             CustomBlockComponents.Builder baseComponentBuilder = CustomBlockComponents.builder();
@@ -403,11 +390,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
                             .culling(CullingRules.FLUID)
                             .build());
                 } else if (!isUnitCube(model.parent())) {
-                    String namespace = geometryKey.namespace();
-                    String value = geometryKey.value();
-
-                    String geoKey = value.substring(value.lastIndexOf('/') + 1);
-                    String geoName = "geometry." + (namespace.equals(Key.MINECRAFT_NAMESPACE) ? "" : namespace + ".") + geoKey;
+                    String geoName = GeoUtil.modelGeometry(geometryKey);
 
                     if (empty) {
                         // Dont warn for particle-only models as they are intentionally empty
@@ -434,13 +417,13 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
                 }
 
                 // Override the base boxes if this state differs
-                BoxComponent selectionBox = createBoxComponent(state.getShape(new SingletonBlockGetter(state), BlockPos.ZERO), rotX, rotY, true);
-                BoxComponent collisionBox = createBoxComponent(state.getCollisionShape(new SingletonBlockGetter(state), BlockPos.ZERO), rotX, rotY, false);
+                BoxComponent selectionBox = createSelectionBox(state.getShape(new SingletonBlockGetter(state), BlockPos.ZERO), rotX, rotY);
+                List<BoxComponent> collisionBoxes = createCollisionBoxes(state.getCollisionShape(new SingletonBlockGetter(state), BlockPos.ZERO), rotX, rotY);
                 if (!selectionBox.equals(baseSelectionBox)) {
                     componentsBuilder.selectionBox(selectionBox);
                 }
-                if (!collisionBox.equals(baseCollisionBox)) {
-                    componentsBuilder.collisionBoxes(collisionBox);
+                if (!collisionBoxes.equals(baseCollisionBoxes)) {
+                    componentsBuilder.collisionBoxes(collisionBoxes);
                 }
 
                 // Override light emission if this state differs
@@ -462,24 +445,16 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
 
                     componentsBuilder.materialInstance("*", createMaterialInstance(state, firstEntry.getKey(), firstEntry.getValue(), renderMethod, model, material.tinted(firstEntry.getKey()) ? tintMethod : null));
 
-                    Map<String, String> faceMapping = getFaceMapping(model.parent());
-                    if (!faceMapping.isEmpty()) {
-                        for (Map.Entry<String, String> face : faceMapping.entrySet()) {
-                            if (!material.textures().containsKey(face.getValue())) continue;
+                    // Cube parents (cube_all, cube_column, ...) map every face to a texture, so the face names line up with Bedrock's
+                    for (Map.Entry<String, String> entry : material.textures().entrySet()) {
+                        String materialKey = entry.getKey();
 
-                            componentsBuilder.materialInstance(face.getKey(), createMaterialInstance(state, face.getValue(), material.textures().get(face.getValue()), renderMethod, model, material.tinted(face.getValue()) ? tintMethod : null));
+                        // Bedrock uses "*" for the particle texture
+                        if ("particle".equals(materialKey)) {
+                            materialKey = "*";
                         }
-                    } else {
-                        for (Map.Entry<String, String> entry : material.textures().entrySet()) {
-                            String materialKey = entry.getKey();
 
-                            // Bedrock uses "*" for the particle texture
-                            if ("particle".equals(materialKey)) {
-                                materialKey = "*";
-                            }
-
-                            componentsBuilder.materialInstance(materialKey, createMaterialInstance(state, entry.getKey(), entry.getValue(), renderMethod, model, material.tinted(entry.getKey()) ? tintMethod : null));
-                        }
+                        componentsBuilder.materialInstance(materialKey, createMaterialInstance(state, entry.getKey(), entry.getValue(), renderMethod, model, material.tinted(entry.getKey()) ? tintMethod : null));
                     }
                 } else {
                     componentsBuilder.materialInstance("*", createMaterialInstance(PackUtil.getTextureName(key.toString()), renderMethod, model, null, false));
@@ -497,9 +472,9 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
 
                 List<String> conditions = new ArrayList<>();
                 for (Property<?> property : state.getProperties()) {
-                    String propValue = state.getValue(property).toString();
+                    String propValue = valueName(state, property);
                     if (property instanceof EnumProperty<?>) {
-                        propValue = "'" + propValue.toLowerCase() + "'";
+                        propValue = "'" + propValue + "'";
                     }
 
                     conditions.add(String.format(STATE_CONDITION, property.getName(), propValue));
@@ -518,7 +493,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
                     .lightEmission(defaultState.getLightEmission())
                     .destructibleByMining(block.defaultDestroyTime() < 0 ? UNBREAKABLE_DESTROY_TIME : block.defaultDestroyTime()) // TODO: Check
                     .selectionBox(baseSelectionBox)
-                    .collisionBoxes(baseCollisionBox);
+                    .collisionBoxes(baseCollisionBoxes);
 
             builder.components(componentsBuilder.build());
 
@@ -640,7 +615,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
                         continue;
                     }
 
-                    boolean test = state.getValue(foundProperty).toString().equals(match.value().toString());
+                    boolean test = valueName(state, foundProperty).equals(match.value().toString());
                     if (!first) {
                         result = comparator.apply(result, test);
                     } else {
@@ -686,7 +661,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
     private static MultiVariant matchState(@NotNull BlockState state, @NotNull Map<String, MultiVariant> variants) {
         List<String> properties = new ArrayList<>();
         for (Property<?> property : state.getProperties()) {
-            properties.add(property.getName() + "=" + state.getValue(property).toString().toLowerCase());
+            properties.add(property.getName() + "=" + valueName(state, property));
         }
 
         for (Map.Entry<String, MultiVariant> entry : variants.entrySet()) {
@@ -854,97 +829,51 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
     }
 
     /**
-     * Get the face mapping for the given parent model.
-     * This is due to some cube models having texture names bedrock doesn't understand.
-     *
-     * @param parent The parent model
-     * @return The face mapping if any
-     */
-    private Map<String, String> getFaceMapping(Key parent) {
-        // Destination <- Source
-        Map<String, String> mapping = new HashMap<>();
-//        {{
-//            put("*", "particle");
-//            put("up", "up");
-//            put("down", "down");
-//            put("north", "north");
-//            put("south", "south");
-//            put("west", "west");
-//            put("east", "east");
-//        }};
-
-        // No parent, so return empty
-        if (parent == null) {
-            return mapping;
-        }
-
-        if ("block/cube_all".equals(parent.value())) {
-            mapping.put("*", "all");
-        } else if ("block/cube_bottom_top".equals(parent.value())) {
-            mapping.put("*", "side");
-            mapping.put("up", "top");
-            mapping.put("down", "bottom");
-            mapping.put("north", "side");
-            mapping.put("south", "side");
-            mapping.put("west", "side");
-            mapping.put("east", "side");
-        } else if ("block/cube_column".equals(parent.value())) {
-            mapping.put("*", "side");
-            mapping.put("up", "end");
-            mapping.put("down", "end");
-            mapping.put("north", "side");
-            mapping.put("south", "side");
-            mapping.put("west", "side");
-            mapping.put("east", "side");
-        }
-
-        return mapping;
-    }
-
-    /**
-     * Creates a box component from a Java shape, undoing the given variant rotation
-     * since Bedrock re-applies it through the transformation component.
+     * Creates the selection box for a Java shape: one box around all of it, as Bedrock only has one.
      *
      * @param shape the Java world-space shape
-     * @param rotX the variant X rotation in degrees
+     * @param rotX the variant X rotation in degrees, undone since Bedrock re-applies it through the transformation component
      * @param rotY the variant Y rotation in degrees
-     * @param selection whether this is a selection box. Selection boxes must stay within the block, while
-     *                  collision boxes can go up to 1.5 blocks tall (e.g. walls).
-     * @return the box component
+     * @return the selection box
      */
-    private static BoxComponent createBoxComponent(VoxelShape shape, int rotX, int rotY, boolean selection) {
+    static BoxComponent createSelectionBox(VoxelShape shape, int rotX, int rotY) {
         if (shape.isEmpty()) {
             return BoxComponent.emptyBox();
         }
 
-        float minX = 5;
-        float minY = 5;
-        float minZ = 5;
-        float maxX = -5;
-        float maxY = -5;
-        float maxZ = -5;
-        for (AABB worldBox : shape.toAabbs()) {
-            AABB boundingBox = unrotate(worldBox, rotX, rotY);
-            double offsetX = boundingBox.getXsize() * 0.5;
-            double offsetY = boundingBox.getYsize() * 0.5;
-            double offsetZ = boundingBox.getZsize() * 0.5;
+        return toBox(unrotate(shape.bounds(), rotX, rotY), 1);
+    }
 
-            Vec3 center = boundingBox.getCenter();
-
-            minX = Math.min(minX, (float) (center.x() - offsetX));
-            minY = Math.min(minY, (float) (center.y() - offsetY));
-            minZ = Math.min(minZ, (float) (center.z() - offsetZ));
-
-            maxX = Math.max(maxX, (float) (center.x() + offsetX));
-            maxY = Math.max(maxY, (float) (center.y() + offsetY));
-            maxZ = Math.max(maxZ, (float) (center.z() + offsetZ));
+    /**
+     * Creates the collision boxes for a Java shape, one per box so shapes like stairs keep their steps.
+     *
+     * @param shape the Java world-space shape
+     * @param rotX the variant X rotation in degrees, undone since Bedrock re-applies it through the transformation component
+     * @param rotY the variant Y rotation in degrees
+     * @return the collision boxes
+     */
+    static List<BoxComponent> createCollisionBoxes(VoxelShape shape, int rotX, int rotY) {
+        if (shape.isEmpty()) {
+            return List.of(BoxComponent.emptyBox());
         }
-        minX = MathUtils.clamp(minX, 0, 1);
-        minY = MathUtils.clamp(minY, 0, 1);
-        minZ = MathUtils.clamp(minZ, 0, 1);
-        maxX = MathUtils.clamp(maxX, 0, 1);
-        maxY = MathUtils.clamp(maxY, 0, selection ? 1 : 1.5f);
-        maxZ = MathUtils.clamp(maxZ, 0, 1);
+
+        List<AABB> boxes = shape.toAabbs();
+        if (boxes.size() > MAX_COLLISION_BOXES) {
+            // Too detailed for Bedrock, so fall back to one box around the whole shape
+            boxes = List.of(shape.bounds());
+        }
+
+        // Collision boxes can go up to 1.5 blocks tall (e.g. walls), selection boxes must stay within the block
+        return boxes.stream().map(box -> toBox(unrotate(box, rotX, rotY), 1.5f)).toList();
+    }
+
+    private static BoxComponent toBox(AABB box, float maxHeight) {
+        float minX = Math.clamp((float) box.minX, 0, 1);
+        float minY = Math.clamp((float) box.minY, 0, 1);
+        float minZ = Math.clamp((float) box.minZ, 0, 1);
+        float maxX = Math.clamp((float) box.maxX, 0, 1);
+        float maxY = Math.clamp((float) box.maxY, 0, maxHeight);
+        float maxZ = Math.clamp((float) box.maxZ, 0, 1);
 
         return new BoxComponent(
                 16 * (1 - maxX) - 8,
@@ -954,6 +883,14 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
                 16 * (maxY - minY),
                 16 * (maxZ - minZ)
         );
+    }
+
+    /**
+     * Gets the serialized name of a state's property value, as used in blockstate files and the Bedrock block properties.
+     * {@code toString()} differs for modded enums that only implement {@code getSerializedName()}.
+     */
+    private static <T extends Comparable<T>> String valueName(BlockState state, Property<T> property) {
+        return property.getName(state.getValue(property));
     }
 
     private static <T extends Comparable<T>> List<T> defaultFirst(Property<T> property, BlockState state) {

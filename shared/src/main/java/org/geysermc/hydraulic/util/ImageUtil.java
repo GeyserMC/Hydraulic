@@ -48,18 +48,18 @@ public class ImageUtil {
         int visible = 0;
         int semiTransparent = 0;
         boolean transparent = false;
-        for (int y = 0; y < image.getHeight(); y++) {
-            for (int x = 0; x < image.getWidth(); x++) {
-                int alpha = image.getRGB(x, y) >>> 24;
-                if (alpha == 0) {
-                    transparent = true;
-                    continue;
-                }
+        // One bulk read instead of getRGB per pixel, which looks up the colour model every call
+        int width = image.getWidth();
+        for (int argb : image.getRGB(0, 0, width, image.getHeight(), null, 0, width)) {
+            int alpha = argb >>> 24;
+            if (alpha == 0) {
+                transparent = true;
+                continue;
+            }
 
-                visible++;
-                if (alpha < 255) {
-                    semiTransparent++;
-                }
+            visible++;
+            if (alpha < 255) {
+                semiTransparent++;
             }
         }
 

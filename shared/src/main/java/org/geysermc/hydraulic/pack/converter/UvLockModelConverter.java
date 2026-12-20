@@ -44,7 +44,7 @@ public class UvLockModelConverter implements AssetExtractor<Model> {
             }
 
             Model stitched = new ModelStitcher(this.modelProvider, model, context.logListener()).stitch();
-            Model bakedModel = stitched == null ? null : UvLockBaker.bake(stitched, variant.x(), variant.y());
+            Model bakedModel = UvLockBaker.bake(stitched, variant.x(), variant.y());
             if (bakedModel != null) {
                 models.add(bakedModel);
             }

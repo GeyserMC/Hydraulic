@@ -66,7 +66,7 @@ public class Materials {
          * @return true if the texture is tinted
          */
         public boolean tinted(@NotNull String texture) {
-            return this.tints != null && this.tints.contains(texture);
+            return this.tints.contains(texture);
         }
     }
 }
