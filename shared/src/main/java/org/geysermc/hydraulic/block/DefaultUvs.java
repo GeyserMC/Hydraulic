@@ -1,6 +1,8 @@
 package org.geysermc.hydraulic.block;
 
+import net.minecraft.core.Direction;
 import org.jetbrains.annotations.NotNull;
+import team.unnamed.creative.base.Axis3D;
 import team.unnamed.creative.base.CubeFace;
 import team.unnamed.creative.base.Vector3Float;
 import team.unnamed.creative.model.Element;
@@ -49,7 +51,7 @@ public final class DefaultUvs {
      */
     @NotNull
     public static Model fill(@NotNull Model model) {
-        if (!hasMissingUv(model)) {
+        if (!hasMissingUv(model) && !hasInvertedElement(model)) {
             return model;
         }
 
@@ -67,10 +69,49 @@ public final class DefaultUvs {
                 faces.put(direction, face);
             }
 
-            elements.add(element.toBuilder().faces(faces).build());
+            addElement(elements, element, faces);
         }
 
         return model.toBuilder().elements(elements).build();
+    }
+
+    /**
+     * Java accepts inverted elements where from > to, but Bedrock doesn't render cubes with a negative size.
+     * Java draws north, west and down faces at from and the others at to, and mirroring a face along one of its
+     * axes flips which way it faces, so an inverted element is split into one flat element per face.
+     */
+    private static void addElement(@NotNull List<Element> elements, @NotNull Element element, @NotNull Map<CubeFace, ElementFace> faces) {
+        Vector3Float from = element.from();
+        Vector3Float to = element.to();
+        Vector3Float min = new Vector3Float(Math.min(from.x(), to.x()), Math.min(from.y(), to.y()), Math.min(from.z(), to.z()));
+        if (min.equals(from)) {
+            elements.add(element.toBuilder().faces(faces).build());
+            return;
+        }
+
+        Vector3Float max = new Vector3Float(Math.max(from.x(), to.x()), Math.max(from.y(), to.y()), Math.max(from.z(), to.z()));
+        boolean invertedParity = (from.x() > to.x()) ^ (from.y() > to.y()) ^ (from.z() > to.z());
+        for (Map.Entry<CubeFace, ElementFace> entry : faces.entrySet()) {
+            CubeFace face = entry.getKey();
+            Axis3D axis = face.axis();
+            float plane = (face.factor() < 0 ? from : to).get(axis);
+            // Flipped when an odd number of the face's own two axes are inverted
+            boolean flipped = invertedParity ^ (from.get(axis) > to.get(axis));
+            CubeFace facing = flipped ? CubeFace.valueOf(Direction.valueOf(face.name()).getOpposite().name()) : face;
+            elements.add(element.toBuilder().from(min.with(axis, plane)).to(max.with(axis, plane)).faces(Map.of(facing, entry.getValue())).build());
+        }
+    }
+
+    private static boolean hasInvertedElement(@NotNull Model model) {
+        for (Element element : model.elements()) {
+            Vector3Float from = element.from();
+            Vector3Float to = element.to();
+            if (from.x() > to.x() || from.y() > to.y() || from.z() > to.z()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static boolean hasMissingUv(@NotNull Model model) {
