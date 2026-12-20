@@ -265,7 +265,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
         ResourcePack assets = context.javaResourcePack();
         BedrockResourcePack bedrockPack = context.bedrockResourcePack();
 
-        BlockSounds sounds = BlockSounds.of(context.registryValues(BuiltInRegistries.BLOCK));
+        BlockSounds sounds = BlockSounds.of(context.registryValues(BuiltInRegistries.BLOCK), context.hydraulic().server().registryAccess());
         sounds.blocks().forEach(bedrockPack::addBlock);
         Sounds blockSounds = sounds.sounds();
         if (blockSounds != null && bedrockPack.sounds() != null) {
