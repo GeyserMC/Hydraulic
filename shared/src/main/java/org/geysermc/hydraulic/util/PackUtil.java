@@ -30,6 +30,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
@@ -44,6 +45,9 @@ public class PackUtil {
     protected static final Logger LOGGER = LogUtils.getLogger();
     private static final Set<String> GENERATED_METADATA = Set.of("/fabric.mod.json", "/META-INF/mods.toml", "/META-INF/neoforge.mods.toml");
     private static final Supplier<UUID> HYDRAULIC_UUID = Suppliers.memoize(PackUtil::hydraulicUUID);
+    private static final Supplier<Set<String>> MAPPED_TEXTURES = Suppliers.memoize(() -> JsonMappings.getMapping("textures").entrySet().stream()
+            .map(Map.Entry::getKey)
+            .collect(Collectors.toSet()));
 
     public static String getTextureName(@NotNull String modelName) {
         // TODO Sometimes things end up in the minecraft namespace when they shouldn't.
@@ -59,7 +63,7 @@ public class PackUtil {
 
                 String value = output.substring(output.indexOf("/") + 1);
 
-                if (modelValue.equals(output)) {
+                if (modelValue.equals(output) && !MAPPED_TEXTURES.get().contains(modelValue)) {
                     return value;
                 }
 
