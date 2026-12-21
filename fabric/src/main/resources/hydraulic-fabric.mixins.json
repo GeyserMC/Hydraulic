@@ -4,8 +4,7 @@
   "package": "org.geysermc.hydraulic.fabric.mixin",
   "compatibilityLevel": "JAVA_25",
   "mixins": [
-    "fabric.RegistrySyncManagerMixin",
-    "misc.WorldWeaverJoinCheckTaskMixin"
+    "fabric.RegistrySyncManagerMixin"
   ],
   "injectors": {
     "defaultRequire": 1
