@@ -10,10 +10,8 @@ import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforgespi.language.IModInfo;
 import net.neoforged.neoforgespi.locating.IModFile;
-import org.geysermc.hydraulic.entity.EntityRendererRegistryInfo;
 import org.geysermc.hydraulic.entity.ModelLayerRegistryInfo;
 import org.geysermc.hydraulic.neoforge.entity.RegisterLayerDefinitions;
-import org.geysermc.hydraulic.neoforge.entity.RegisterRenderers;
 import org.geysermc.hydraulic.platform.HydraulicBootstrap;
 import org.geysermc.hydraulic.platform.mod.ModInfo;
 import org.jetbrains.annotations.NotNull;
@@ -145,11 +143,6 @@ public class HydraulicNeoForgeBootstrap implements HydraulicBootstrap {
     @Override
     public ModelLayerRegistryInfo modelLayerInfo() {
         return new ModelLayerRegistryInfo(RegisterLayerDefinitions.class, () -> RegisterLayerDefinitions.CAPTURE);
-    }
-
-    @Override
-    public EntityRendererRegistryInfo entityRendererInfo() {
-        return new EntityRendererRegistryInfo(RegisterRenderers.class, () -> RegisterRenderers.CAPTURE);
     }
 
     private static boolean ignoreMod(IModInfo mod) {

@@ -85,7 +85,7 @@ public class EntityPackModule extends TexturePackModule<EntityPackModule> {
         List<CustomEntity> entities;
         // Closing releases the extracted nested jars
         try (URLClassLoader loader = conduit.classLoader()) {
-            entities = scanner.scan(context.hydraulic().modelLayerInfo(), context.hydraulic().entityRendererInfo());
+            entities = scanner.scan(context.hydraulic().modelLayerInfo());
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

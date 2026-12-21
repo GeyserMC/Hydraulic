@@ -19,6 +19,7 @@ import org.geysermc.hydraulic.entity.animation.StateProperties;
 import org.geysermc.hydraulic.entity.animation.Values;
 import org.geysermc.hydraulic.entity.conduit.EntityFactory;
 import org.geysermc.hydraulic.entity.conduit.EntityRendererRegistration;
+import org.geysermc.hydraulic.entity.conduit.DependentEntityRenderers;
 import org.geysermc.hydraulic.entity.conduit.EntityRenderers;
 import org.geysermc.hydraulic.entity.conduit.EntityType;
 import org.geysermc.hydraulic.entity.conduit.EntityTypeBuilder;
@@ -77,11 +78,10 @@ public final class EntityScanner {
      * Runs the scan.
      *
      * @param layerInfo the platform's model layer registry
-     * @param rendererInfo the platform's entity renderer registry
      * @return every entity type that has a renderer drawing a known model layer
      */
     @NotNull
-    public List<CustomEntity> scan(@NotNull ModelLayerRegistryInfo layerInfo, @NotNull EntityRendererRegistryInfo rendererInfo) {
+    public List<CustomEntity> scan(@NotNull ModelLayerRegistryInfo layerInfo) {
         this.geckoLibEntities.clear();
         this.entityClasses.clear();
         VirtualMachine vm = VirtualMachineFactory.create(this.context).await();
@@ -143,10 +143,10 @@ public final class EntityScanner {
                 this.logger.warn("Could not read the renderer registered for {}", registration.type(), e);
             }
         };
-        vm.intercept(rendererInfo.registryClass());
-        vm.capture(rendererInfo.captureChannel().get(), onRenderer);
         vm.intercept(EntityRenderers.class);
         vm.capture(EntityRenderers.CAPTURE, onRenderer);
+        vm.intercept(DependentEntityRenderers.class);
+        vm.capture(DependentEntityRenderers.CAPTURE, onRenderer);
 
         vm.execute();
         this.logger.debug("Scan captured {} layer(s), {} entity type(s) and {} renderer(s)", layers.size(), types.size(), renderers.size());
@@ -231,6 +231,9 @@ public final class EntityScanner {
         String entityClass = type == null ? null : implementation(type.factory());
         Trace trace = registration.renderer().get();
         Identifier registered = entityClass == null ? this.registeredId(registration.type()) : null;
+        if (entityClass == null && registered == null) {
+            registered = deferredId(registration.type());
+        }
         if (entityClass == null && registered == null || trace == null) {
             this.logger.debug("Renderer registration for {} could not be resolved", registration.type());
             return null;
@@ -381,15 +384,17 @@ public final class EntityScanner {
         }
     }
 
+    // A DeferredHolder, or holder.get(): create(key, "ns") or createEntities("ns"), then register or registerEntityType("path", ...)
     @Nullable
     private static Identifier deferredId(@Nullable Value value) {
-        if (value instanceof Value.InstanceCall(String _, String _, Value holder, List<Value> _)
-                && holder instanceof Value.InstanceCall(String owner, String name, Value register, List<Value> args)
-                && owner.equals(DEFERRED_REGISTER) && name.equals(REGISTER)
+        Value holder = value instanceof Value.InstanceCall(String owner, String _, Value receiver, List<Value> _)
+                && !owner.startsWith(DEFERRED_REGISTER) ? receiver : value;
+        if (holder instanceof Value.InstanceCall(String owner, String name, Value register, List<Value> args)
+                && owner.startsWith(DEFERRED_REGISTER) && name.startsWith(REGISTER)
                 && !args.isEmpty() && args.getFirst() instanceof Value.Literal(String path)
                 && register instanceof Value.StaticCall(String createOwner, String create, List<Value> createArgs)
-                && createOwner.equals(DEFERRED_REGISTER) && create.equals(CREATE)
-                && createArgs.size() == 2 && createArgs.get(1) instanceof Value.Literal(String namespace)) {
+                && createOwner.startsWith(DEFERRED_REGISTER) && create.startsWith(CREATE)
+                && !createArgs.isEmpty() && createArgs.getLast() instanceof Value.Literal(String namespace)) {
             return Identifier.fromNamespaceAndPath(namespace, path);
         }
 

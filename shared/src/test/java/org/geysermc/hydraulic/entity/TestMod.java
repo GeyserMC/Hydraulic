@@ -26,7 +26,7 @@ public final class TestMod {
 
     public static Map<String, CustomEntity> scan(ConduitContext context) {
         return new EntityScanner(context, LoggerFactory.getLogger("test"))
-            .scan(TestRegistries.LAYERS, TestRegistries.RENDERERS)
+            .scan(TestRegistries.LAYERS)
             .stream().collect(Collectors.toMap(entity -> entity.id().getPath(), Function.identity()));
     }
 

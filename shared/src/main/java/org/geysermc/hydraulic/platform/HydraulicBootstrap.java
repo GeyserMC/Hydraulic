@@ -1,7 +1,6 @@
 package org.geysermc.hydraulic.platform;
 
 import net.minecraft.server.MinecraftServer;
-import org.geysermc.hydraulic.entity.EntityRendererRegistryInfo;
 import org.geysermc.hydraulic.entity.ModelLayerRegistryInfo;
 import org.geysermc.hydraulic.platform.mod.ModInfo;
 import org.jetbrains.annotations.NotNull;
@@ -88,11 +87,4 @@ public interface HydraulicBootstrap {
     @NotNull
     Collection<Path> modJars();
 
-    /**
-     * Gets the {@link EntityRendererRegistryInfo} for capturing renderer registrations on
-     * this platform.
-     *
-     * @return the renderer registry info for capturing renderer registrations
-     */
-    EntityRendererRegistryInfo entityRendererInfo();
 }

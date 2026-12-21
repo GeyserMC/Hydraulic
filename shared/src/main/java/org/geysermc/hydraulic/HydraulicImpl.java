@@ -4,7 +4,6 @@ import net.minecraft.server.MinecraftServer;
 import org.geysermc.geyser.api.event.EventRegistrar;
 import org.geysermc.hydraulic.config.ConfigLoader;
 import org.geysermc.hydraulic.config.HydraulicConfig;
-import org.geysermc.hydraulic.entity.EntityRendererRegistryInfo;
 import org.geysermc.hydraulic.entity.ModelLayerRegistryInfo;
 import org.geysermc.hydraulic.pack.PackManager;
 import org.geysermc.hydraulic.platform.HydraulicBootstrap;
@@ -160,15 +159,6 @@ public class HydraulicImpl implements EventRegistrar {
      */
     public ModelLayerRegistryInfo modelLayerInfo() {
         return this.bootstrap.modelLayerInfo();
-    }
-
-    /**
-     * Gets the {@link EntityRendererRegistryInfo} for capturing renderer registrations.
-     *
-     * @return the renderer registry info for capturing renderer registrations
-     */
-    public EntityRendererRegistryInfo entityRendererInfo() {
-        return this.bootstrap.entityRendererInfo();
     }
 
     /**
