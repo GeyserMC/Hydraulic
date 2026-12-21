@@ -66,7 +66,8 @@ public class PackManager {
             // Common
             "floodgate",
             "mixinextras",
-            "cloud"
+            "cloud",
+            "minicloudmodded"
     );
 
     private final HydraulicImpl hydraulic;
