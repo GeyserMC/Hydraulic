@@ -52,6 +52,7 @@ public class ItemPackModule extends TexturePackModule<ItemPackModule> {
     private final Map<String, String> itemBuiltinTexture = new HashMap<>();
     private final Map<String, List<Integer>> itemTints = new HashMap<>();
     private final Set<String> bakedIcons = new HashSet<>();
+    private final Map<String, Key> definitionModels = new HashMap<>();
     private BufferedImage grassColormap;
 
     public ItemPackModule() {
@@ -64,6 +65,7 @@ public class ItemPackModule extends TexturePackModule<ItemPackModule> {
     private void handleModel(@NotNull PackPreProcessContext<ItemPackModule> context, ItemModel itemModel, Identifier itemLocation) {
         if (itemModel instanceof ReferenceItemModel referenceModel) {
             Key modelKey = referenceModel.model();
+            this.definitionModels.putIfAbsent(itemLocation.toString(), modelKey);
             Model model = context.modelProvider().model(modelKey);
             if (model == null) {
                 context.logger().debug("Could not resolve model {} for item {}", modelKey, itemLocation);
@@ -142,7 +144,8 @@ public class ItemPackModule extends TexturePackModule<ItemPackModule> {
         for (Item item : items) {
             Identifier itemLocation = BuiltInRegistries.ITEM.getKey(item);
 
-            Model baseModel = context.modelProvider().model(Key.key(itemLocation.getNamespace(), "item/" + itemLocation.getPath()));
+            Key modelKey = this.definitionModels.get(itemLocation.toString());
+            Model baseModel = modelKey == null ? null : context.modelProvider().model(modelKey);
             if (baseModel == null) {
                 continue;
             }
@@ -180,7 +183,8 @@ public class ItemPackModule extends TexturePackModule<ItemPackModule> {
         for (Item item : items) {
             Identifier itemLocation = BuiltInRegistries.ITEM.getKey(item);
 
-            Model baseModel = assets.model(Key.key(itemLocation.getNamespace(), "item/" + itemLocation.getPath()));
+            Key modelKey = this.definitionModels.get(itemLocation.toString());
+            Model baseModel = modelKey == null ? null : assets.model(modelKey);
             if (baseModel == null) {
                 if (!(item instanceof BlockItem)) {
                     context.logger().warn("Item {} has no item model, skipping", itemLocation);
