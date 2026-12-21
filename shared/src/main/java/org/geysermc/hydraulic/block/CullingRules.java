@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import net.kyori.adventure.key.Key;
 import org.geysermc.hydraulic.Constants;
 import org.geysermc.hydraulic.util.GeoUtil;
+import org.geysermc.pack.bedrock.resource.BedrockResourcePack;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import team.unnamed.creative.base.CubeFace;
@@ -12,6 +13,7 @@ import team.unnamed.creative.model.Element;
 import team.unnamed.creative.model.ElementFace;
 import team.unnamed.creative.model.Model;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -35,6 +37,60 @@ public final class CullingRules {
 
     public static final String FLUID = Constants.MOD_ID + ":" + GeoUtil.FLUID_BONE;
     public static final String CUBE = Constants.MOD_ID + ":" + GeoUtil.CUBE_BONE;
+
+    // Culling rule identifier -> culling rules
+    private final Map<String, CullingRule> rules = new HashMap<>();
+    // Geometry -> culling rule identifier
+    private final Map<Key, String> geometryCulling = new HashMap<>();
+
+    /**
+     * Creates the culling rules for a geometry, reusing existing rules for the same culling key.
+     *
+     * @param modId the mod adding the geometry
+     * @param geometry the geometry key
+     * @param cullingKey the model the elements come from
+     * @param model the model to create the rules from
+     * @param leaves whether the block is leaves
+     */
+    public void register(@NotNull String modId, @NotNull Key geometry, @NotNull Key cullingKey, @NotNull Model model, boolean leaves) {
+        String id = identifier(cullingKey);
+
+        // Already in the Hydraulic pack
+        if (!cullingKey.equals(VANILLA_LEAVES_MODEL) && !this.rules.containsKey(id)) {
+            JsonObject json = create(id, model, leaves);
+            if (json == null) {
+                return;
+            }
+
+            this.rules.put(id, new CullingRule(modId, json));
+        }
+
+        this.geometryCulling.put(geometry, id);
+    }
+
+    /**
+     * Gets the culling rule identifier for a geometry.
+     *
+     * @param geometry the geometry key
+     * @return the identifier, or null if the geometry has no culling rules
+     */
+    public @Nullable String culling(@NotNull Key geometry) {
+        return this.geometryCulling.get(geometry);
+    }
+
+    /**
+     * Adds the culling rules created for a mod to its pack.
+     *
+     * @param modId the mod
+     * @param pack the pack to add to
+     */
+    public void addTo(@NotNull String modId, @NotNull BedrockResourcePack pack) {
+        for (Map.Entry<String, CullingRule> entry : this.rules.entrySet()) {
+            if (entry.getValue().modId().equals(modId)) {
+                pack.addExtraFile(entry.getValue().rules(), path(entry.getKey()));
+            }
+        }
+    }
 
     /**
      * Gets the culling rule identifier for a model, using the Hydraulic namespace for vanilla models.

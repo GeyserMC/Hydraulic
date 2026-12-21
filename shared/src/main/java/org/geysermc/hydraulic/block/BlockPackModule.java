@@ -1,7 +1,6 @@
 package org.geysermc.hydraulic.block;
 
 import com.google.auto.service.AutoService;
-import com.google.gson.JsonObject;
 import net.kyori.adventure.key.Key;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.BlockPos;
@@ -95,10 +94,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
     private final Set<String> emptyModels = new HashSet<>();
     private final Set<String> bakedModels = new HashSet<>();
     private final Map<String, String> renderMethods = new HashMap<>();
-    // Culling rule identifier -> culling rules
-    private final Map<String, CullingRule> cullingRules = new HashMap<>();
-    // Geometry -> culling rule identifier
-    private final Map<Key, String> geometryCulling = new HashMap<>();
+    private final CullingRules cullingRules = new CullingRules();
     private final TextureVariations textureVariations = new TextureVariations();
 
     public BlockPackModule() {
@@ -210,20 +206,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
 
             boolean leaves = block instanceof LeavesBlock;
             for (Map.Entry<Key, Key> entry : geometryCullingKeys.entrySet()) {
-                String cullingId = CullingRules.identifier(entry.getValue());
-
-                // Already in the Hydraulic pack
-                boolean vanillaLeaves = leaves && entry.getValue().equals(CullingRules.VANILLA_LEAVES_MODEL);
-                if (!vanillaLeaves && !cullingRules.containsKey(cullingId)) {
-                    JsonObject rules = CullingRules.create(cullingId, cullingModels.get(entry.getValue()), leaves);
-                    if (rules == null) {
-                        continue;
-                    }
-
-                    cullingRules.put(cullingId, new CullingRule(context.mod().id(), rules));
-                }
-
-                geometryCulling.put(entry.getKey(), cullingId);
+                this.cullingRules.register(context.mod().id(), entry.getKey(), entry.getValue(), cullingModels.get(entry.getValue()), leaves);
             }
         }
     }
@@ -309,13 +292,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
             }
         }
 
-        for (Map.Entry<String, CullingRule> entry : cullingRules.entrySet()) {
-            if (!entry.getValue().modId().equals(context.mod().id())) {
-                continue;
-            }
-
-            bedrockPack.addExtraFile(entry.getValue().rules(), CullingRules.path(entry.getKey()));
-        }
+        this.cullingRules.addTo(context.mod().id(), bedrockPack);
 
         // Blocks with weighted variants that only differ in textures pick one per position
         this.textureVariations.addTo(context.mod().id(), bedrockPack);
@@ -420,7 +397,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
 
                     componentsBuilder.geometry(GeometryComponent.builder()
                             .identifier(geoName)
-                            .culling(geometryCulling.get(geometryKey))
+                            .culling(this.cullingRules.culling(geometryKey))
                             .build());
                 } else if (Arrays.stream(Direction.values()).allMatch(direction -> state.skipRendering(state, direction))) {
                     // Java hides every face against the same block (e.g. glass), which needs a culling rule full_block ignores
