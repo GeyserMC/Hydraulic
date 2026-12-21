@@ -153,7 +153,7 @@ public class ModItems {
                     .component(DataComponents.CONSUMABLE, new Consumable(
                             2.5f,
                             ItemUseAnimation.NONE,
-                            Holder.direct(SoundEvents.HORSE_DEATH),
+                            Optional.of(Holder.direct(SoundEvents.HORSE_DEATH)),
                             false,
                             List.of(new ApplyStatusEffectsConsumeEffect(
                                     new MobEffectInstance(
