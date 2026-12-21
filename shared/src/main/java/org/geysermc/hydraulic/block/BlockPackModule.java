@@ -85,6 +85,8 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
     private static final float UNBREAKABLE_DESTROY_TIME = 1_000_000f;
     // Most collision boxes a Bedrock block can have
     private static final int MAX_COLLISION_BOXES = 16;
+    // Most states a block can have before only its default state is converted
+    private static final int MAX_PERMUTATIONS = 1024;
     // Render methods without backface culling
     private static final Set<String> DOUBLE_SIDED_RENDER_METHODS = Set.of("double_sided", "alpha_test", "alpha_test_to_opaque");
 
@@ -341,7 +343,14 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
 
             List<CustomBlockPermutation> permutations = new ArrayList<>();
             CustomBlockComponents.Builder baseComponentBuilder = CustomBlockComponents.builder();
-            for (BlockState state : block.getStateDefinition().getPossibleStates()) {
+            List<BlockState> states = block.getStateDefinition().getPossibleStates();
+            // TODO: Use bone visibility for multipart blocks instead of a permutation per state so we dont have to cap this
+            boolean capped = states.size() > MAX_PERMUTATIONS;
+            if (capped) {
+                context.logger().warn("Block {} has {} states, over the {} permutation limit, so only its default state is converted", blockLocation, states.size(), MAX_PERMUTATIONS);
+                states = List.of(defaultState);
+            }
+            for (BlockState state : states) {
                 ModelDefinition definition = getModel(context, blockLocation, state);
                 if (definition == null) {
                     continue;
@@ -458,7 +467,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
                 // blockstate that can exist. Update the base builder so that
                 // the code that creates the component for the base block
                 // persists everything we did above
-                if (state.getProperties().isEmpty()) {
+                if (state.getProperties().isEmpty() || capped) {
                     baseComponentBuilder = componentsBuilder;
                     continue;
                 }
